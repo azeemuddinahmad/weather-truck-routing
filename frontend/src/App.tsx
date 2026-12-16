@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { warmUp } from './api/client'
 import type { TripPlan } from './api/types'
-import { RiskLegend } from './map/RiskLegend'
-import { RoutePanel } from './panel/RoutePanel'
+import { ForecastBar, SLIDER_ID } from './forecast/ForecastBar'
+import { usePlanClock } from './forecast/usePlanClock'
+import { useCorridorHeatmap } from './heatmap/useCorridorHeatmap'
+import { ROUTES_HEADING_ID, RoutePanel } from './panel/RoutePanel'
 import { TripForm } from './trip/TripForm'
 import { useTripPlan } from './trip/useTripPlan'
 
@@ -10,6 +12,7 @@ import { useTripPlan } from './trip/useTripPlan'
 const TripMap = lazy(() => import('./map/TripMap'))
 
 // App lays out the trip sheet beside the map and keeps the selected route in step.
+// The forecast slider drives the map through the plan's clock, never through App's state.
 function App() {
   const [state, plan] = useTripPlan()
   // A choice holds for the plan it was made on; a new plan starts at its recommendation.
@@ -21,6 +24,8 @@ function App() {
   useEffect(warmUp, [])
 
   const current = state.status === 'ready' ? state.plan : null
+  const heatmap = useCorridorHeatmap(current)
+  const clock = usePlanClock(current)
   const selected =
     current === null
       ? null
@@ -35,6 +40,16 @@ function App() {
   return (
     <main className="app">
       <section className="sheet" aria-label="Trip planner">
+        {clock && (
+          <nav className="skip-links" aria-label="Skip links">
+            <a className="skip-link" href={`#${ROUTES_HEADING_ID}`}>
+              Skip to routes
+            </a>
+            <a className="skip-link" href={`#${SLIDER_ID}`}>
+              Skip to forecast time
+            </a>
+          </nav>
+        )}
         <header className="masthead">
           <div className="sign">
             <h1>Weather-aware truck routing</h1>
@@ -55,11 +70,22 @@ function App() {
           <RoutePanel state={state} selected={selected} onSelect={select} />
         </div>
       </section>
+      {/* Before the map's many controls, so the keyboard reaches it early; CSS docks it under the map. */}
+      {clock && heatmap && (
+        <div className="forecast-dock">
+          <ForecastBar clock={clock} heatmap={heatmap} />
+        </div>
+      )}
       <section className="map-pane" aria-label="Route map">
         <Suspense fallback={<div className="map-pane__placeholder" />}>
-          <TripMap plan={current} selected={selected} onSelectRoute={select} />
+          <TripMap
+            plan={current}
+            selected={selected}
+            onSelectRoute={select}
+            heatmap={heatmap}
+            clock={clock}
+          />
         </Suspense>
-        {current && <RiskLegend />}
       </section>
     </main>
   )

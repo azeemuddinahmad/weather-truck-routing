@@ -1,10 +1,10 @@
 // Corridor heatmap data: a risk level for every grid point and every hour 0–48 from departure.
 import { createRiskClassifier } from '../risk/classifier'
 import { RISK_LEVELS, type RiskRules } from '../risk/rules'
+import type { LonLat } from '../geo'
 import {
   coveringHour,
   fetchHourlyForecasts,
-  type LonLat,
   type WeatherFailure,
 } from './openMeteo'
 

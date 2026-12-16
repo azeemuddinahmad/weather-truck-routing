@@ -10,6 +10,8 @@ interface RoutePanelProps {
 }
 
 const PLANNING = 'Finding truck routes and checking the weather along each one…'
+// ROUTES_HEADING_ID is the routes heading's id; skip links focus it.
+export const ROUTES_HEADING_ID = 'routes-heading'
 
 // RoutePanel compares the planned routes, or shows where planning stands.
 export function RoutePanel(props: RoutePanelProps) {
@@ -84,8 +86,8 @@ function PlannedRoutes({
   const count = routes.length
 
   return (
-    <section className="route-panel" aria-labelledby="routes-heading">
-      <h2 id="routes-heading">
+    <section className="route-panel" aria-labelledby={ROUTES_HEADING_ID}>
+      <h2 id={ROUTES_HEADING_ID} tabIndex={-1}>
         {count} {count === 1 ? 'route' : 'routes'}
       </h2>
       <p className="route-panel__trip">

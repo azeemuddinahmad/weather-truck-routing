@@ -1,4 +1,5 @@
 // Open-Meteo hourly forecasts for many points, fetched by the browser in a few batched requests.
+import type { LonLat } from '../geo'
 import type { Forecast } from '../risk/rules'
 
 const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast'
@@ -7,9 +8,6 @@ const HOURLY = ['wind_speed_10m', 'rain', 'showers', 'snowfall'] as const
 const BATCH_SIZE = 50 // locations per request, as on the backend, keeping URLs short
 const TIMEOUT_MS = 10_000
 const HOUR_MS = 3_600_000
-
-// LonLat is a point as the plan response's corridor grid sends it.
-export type LonLat = [lon: number, lat: number]
 
 // HourWindow is a run of whole UTC hours, each named by Open-Meteo's label: the hour's end.
 export interface HourWindow {

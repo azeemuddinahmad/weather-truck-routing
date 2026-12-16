@@ -9,6 +9,7 @@
   --line: #d9dee5;
   --sign-green: #0d5c3a; /* interstate guide sign */
   --route-blue: #1d4f91; /* the selected route, on the map and in the panel */
+  --route-grey: #7d8794; /* the other routes */
   --notice-bg: #e8eef6;
   --warning-bg: #fff1cc;
   --warning-ink: #5c4300;
@@ -75,14 +76,19 @@ input {
   outline-offset: 2px;
 }
 
-/* ── Layout: the trip sheet beside a full-height map ── */
+/* ── Layout: the trip sheet beside a full-height map, the forecast bar docked under it ── */
 .app {
   display: grid;
-  grid-template-columns: minmax(340px, 412px) 1fr;
+  grid-template-columns: minmax(340px, 412px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'sheet map'
+    'sheet forecast';
   height: 100dvh;
 }
 
 .sheet {
+  grid-area: sheet;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -93,9 +99,12 @@ input {
 }
 
 .map-pane {
+  grid-area: map;
   position: relative;
+  min-width: 0;
   min-height: 0;
   background: #e9ecef;
+  container-type: inline-size; /* the map's overlays fit its width */
 }
 
 .map-pane__placeholder {
@@ -103,22 +112,71 @@ input {
   height: 100%;
 }
 
+.forecast-dock {
+  grid-area: forecast;
+  min-width: 0;
+  container-type: inline-size; /* the forecast bar stacks when narrow */
+}
+
 @media (max-width: 760px) {
+  /* A column, so no content can widen the page, and the forecast bar can stick to the top. */
   .app {
-    grid-template-columns: 1fr;
-    grid-template-rows: 52dvh auto;
+    display: flex;
+    flex-direction: column;
     height: auto;
   }
 
   .map-pane {
-    order: -1;
+    order: -2;
+    flex: none;
     height: 52dvh;
+  }
+
+  .forecast-dock {
+    order: -1;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-shadow: 0 2px 8px rgb(27 36 48 / 14%);
   }
 
   .sheet {
     overflow: visible;
     border-right: 0;
   }
+
+  /* Fields the keyboard moves to scroll clear of the stuck forecast bar. */
+  html {
+    scroll-padding-top: 9rem;
+  }
+}
+
+/* Skip links stay out of sight until the keyboard reaches them. */
+.skip-links {
+  position: absolute;
+}
+
+.skip-link:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link:focus {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 20;
+  padding: 8px 14px;
+  border-radius: var(--radius-control);
+  background: var(--route-blue);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 2px 8px rgb(27 36 48 / 30%);
 }
 
 /* ── Masthead: a guide sign ── */
@@ -532,6 +590,20 @@ input {
   gap: 8px;
 }
 
+/* Four stats fit a laptop's card; a phone's narrower card takes them two by two. */
+.route-card {
+  container-type: inline-size;
+}
+
+@container (max-width: 335px) {
+  .stats:not(.stats--risk) {
+    grid-template-columns: repeat(2, auto);
+    justify-content: start;
+    column-gap: 28px;
+    row-gap: 6px;
+  }
+}
+
 .stats--risk {
   grid-template-columns: repeat(2, auto);
   justify-content: start;
@@ -640,7 +712,17 @@ input {
 
 /* ── Map overlays ── */
 .maplibregl-map {
+  isolation: isolate; /* truck pins' z-index stays under the legend and notices */
   font-family: var(--font);
+}
+
+.maplibregl-popup {
+  z-index: 3; /* above the truck pins */
+}
+
+/* Wide maps place the notice and legend in their own corners; narrow ones stack them. */
+.map-overlays {
+  display: contents;
 }
 
 .risk-legend {
@@ -754,6 +836,278 @@ input {
   width: 12px;
   height: 12px;
   fill: #fff;
+}
+
+/* Map notice: the street map or the map itself failed */
+.map-notice {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 52px; /* clear of the zoom buttons */
+  max-width: 420px;
+  padding: 9px 12px;
+  border-radius: var(--radius-control);
+  background: var(--warning-bg);
+  color: var(--warning-ink);
+  font-size: 0.86rem;
+  box-shadow: 0 1px 4px rgb(27 36 48 / 18%);
+}
+
+/* Truck pins: a badge with a tip on the road, in the route's colour */
+.truck-pin {
+  pointer-events: none; /* clicks reach the checkpoints and routes beneath */
+}
+
+.truck-marker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 22px;
+  border: 2px solid #fff;
+  border-radius: 6px;
+  background: var(--route-grey);
+  box-shadow: 0 1px 3px rgb(27 36 48 / 40%);
+}
+
+.truck-marker::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.truck-marker--selected {
+  width: 32px;
+  height: 25px;
+  background: var(--route-blue);
+}
+
+.truck-marker svg {
+  position: relative; /* above the tip */
+  z-index: 1;
+  width: 16px;
+  height: 12px;
+  fill: #fff;
+}
+
+/* ── Forecast bar: the slider that moves the weather and trucks ── */
+.forecast {
+  display: grid;
+  grid-template-columns: minmax(150px, auto) minmax(0, 1fr) minmax(176px, auto);
+  align-items: center;
+  column-gap: 24px;
+  padding: 10px 18px 8px;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.forecast__label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.forecast__time {
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast__elapsed {
+  font-size: 0.8rem;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast__timeline {
+  --thumb: 22px;
+  min-width: 0;
+}
+
+/* The trip so far fills the track in route blue, up to the thumb's centre. */
+.forecast__slider {
+  display: block;
+  width: 100%;
+  height: var(--thumb);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+.forecast__slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(
+    to right,
+    var(--route-blue)
+      calc(var(--thumb) / 2 + var(--progress) * (100% - var(--thumb))),
+    var(--line) 0
+  );
+}
+
+.forecast__slider::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(
+    to right,
+    var(--route-blue)
+      calc(var(--thumb) / 2 + var(--progress) * (100% - var(--thumb))),
+    var(--line) 0
+  );
+}
+
+.forecast__slider::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc(3px - var(--thumb) / 2);
+  border: 3px solid var(--route-blue);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 1px 3px rgb(27 36 48 / 30%);
+  appearance: none;
+}
+
+.forecast__slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 3px solid var(--route-blue);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 1px 3px rgb(27 36 48 / 30%);
+}
+
+.forecast__slider:focus-visible {
+  outline: none;
+}
+
+.forecast__slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--route-blue);
+  outline-offset: 2px;
+}
+
+.forecast__slider:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--route-blue);
+  outline-offset: 2px;
+}
+
+/* Hour labels sit under the thumb's centre at their time. */
+.forecast__ticks {
+  position: relative;
+  height: 1.2rem;
+  margin-top: 2px;
+  font-size: 0.74rem;
+  color: var(--ink-faint);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast__tick {
+  position: absolute;
+  left: calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb)));
+  transform: translateX(-50%);
+}
+
+.forecast__tick:first-child {
+  transform: translateX(calc(var(--thumb) / -2));
+}
+
+.forecast__tick:last-child {
+  transform: translateX(calc(var(--thumb) / 2 - 100%));
+}
+
+.forecast__status {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+.forecast__status:empty {
+  display: none;
+}
+
+.forecast__status--unavailable {
+  padding: 5px 9px;
+  border-radius: var(--radius-control);
+  background: var(--warning-bg);
+  color: var(--warning-ink);
+}
+
+.heatmap-key {
+  display: grid;
+  gap: 3px;
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+}
+
+.heatmap-key__title {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.heatmap-key__ramp {
+  height: 8px;
+  border-radius: 2px;
+}
+
+.heatmap-key__ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ink-faint);
+}
+
+@container (max-width: 640px) {
+  .forecast {
+    grid-template-columns: 1fr minmax(132px, auto);
+    grid-template-areas:
+      'readout weather'
+      'timeline timeline';
+    row-gap: 8px;
+    padding: 10px 16px 6px;
+  }
+
+  .forecast__readout {
+    grid-area: readout;
+  }
+
+  .forecast__weather {
+    grid-area: weather;
+  }
+
+  .forecast__timeline {
+    grid-area: timeline;
+  }
+
+  .forecast__tick--minor {
+    display: none;
+  }
+
+  /* MapLibre opens its attribution expanded; keep the notice and key clear of it, up top. */
+  .map-overlays {
+    position: absolute;
+    top: 12px;
+    right: 52px; /* clear of the zoom buttons */
+    left: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .map-overlays > * {
+    position: static;
+    pointer-events: auto;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
