@@ -2,6 +2,7 @@
 import type { Interval, Place, TripRequest } from '../api/types'
 
 export const MAX_LOAD_LB = 45_000 // 80,000 lb gross less the 35,000 lb empty truck
+// INTERVALS are the checkpoint spacings the API accepts, in miles.
 export const INTERVALS: readonly Interval[] = [10, 25, 50]
 
 const MINUTE_MS = 60_000
@@ -22,12 +23,12 @@ export interface TripDraft {
   origin: PlaceDraft
   destination: PlaceDraft
   departure: string // a datetime-local value, in the browser's zone
-  load: string
+  load_lb: string
   interval: Interval
 }
 
 // TripField names a validated field as the API does, so its errors land in the same place.
-export type TripField = 'origin' | 'destination' | 'departure' | 'load_lb'
+export type TripField = Exclude<keyof TripDraft, 'interval'>
 
 // TripErrors holds one message per invalid field.
 export type TripErrors = Partial<Record<TripField, string>>
@@ -52,7 +53,7 @@ export function validateTrip(draft: TripDraft, now: Date): TripValidation {
   else if (departure.getTime() > now.getTime() + DEPARTURE_HORIZON_MS)
     errors.departure = 'Departure must be within 7 days.'
 
-  const load = draft.load.trim() === '' ? NaN : Number(draft.load)
+  const load = draft.load_lb.trim() === '' ? NaN : Number(draft.load_lb)
   if (Number.isNaN(load)) errors.load_lb = 'Enter the load in pounds.'
   else if (load < 0 || load > MAX_LOAD_LB)
     errors.load_lb = 'Load must be between 0 and 45,000 lb.'
@@ -71,9 +72,13 @@ export function validateTrip(draft: TripDraft, now: Date): TripValidation {
   }
 }
 
-// nextFullHour is the first whole hour after `now`, the form's default departure.
+// nextFullHour is the first whole local hour after `now`, the form's default departure.
+// Local, not UTC: in a half-hour zone a UTC hour starts at :30 on the clock.
 export function nextFullHour(now: Date): Date {
-  return new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS + HOUR_MS)
+  const next = new Date(now)
+  next.setMinutes(0, 0, 0)
+  next.setHours(next.getHours() + 1)
+  return next
 }
 
 // toLocalInput formats a time as a datetime-local value in the browser's zone.

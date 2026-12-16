@@ -61,6 +61,15 @@ input {
   color: inherit;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 :focus-visible {
   outline: 2px solid var(--route-blue);
   outline-offset: 2px;
@@ -203,7 +212,8 @@ input {
 }
 
 /* Place suggestions */
-.place-field__popover {
+.place-field__popover,
+.place-field__note:not(:empty) {
   position: absolute;
   top: calc(100% - 2px);
   right: 0;
@@ -227,7 +237,7 @@ input {
   background: var(--notice-bg);
 }
 
-.place-field__note {
+.place-field__note:not(:empty) {
   padding: 8px 10px;
   color: var(--ink-faint);
   font-size: 0.85rem;

@@ -73,15 +73,15 @@ export function PlaceField({
     }, DEBOUNCE_MS)
   }
 
-  function pick(place: Place) {
-    cancelSearch()
-    setSuggestions({ status: 'closed' })
-    onChange({ text: place.label, place })
-  }
-
   function close() {
     cancelSearch()
     setSuggestions({ status: 'closed' })
+    setActive(-1)
+  }
+
+  function pick(place: Place) {
+    close()
+    onChange({ text: place.label, place })
   }
 
   const places = suggestions.status === 'ready' ? suggestions.places : []
@@ -154,11 +154,10 @@ export function PlaceField({
           ))}
         </ul>
       )}
-      {note && (
-        <p role="status" className="place-field__popover place-field__note">
-          {note}
-        </p>
-      )}
+      {/* Always in the page: screen readers skip live regions that arrive with their text. */}
+      <p role="status" className="place-field__note">
+        {note}
+      </p>
       {error && (
         <p id={errorId} className="field__error">
           {error}

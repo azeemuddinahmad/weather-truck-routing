@@ -165,4 +165,24 @@ describe('TripForm', () => {
       "Departure can't be in the past.",
     )
   })
+
+  it("keeps a fixed field's server error hidden when the form is still invalid", () => {
+    render(
+      <TripForm
+        onPlan={vi.fn()}
+        busy={false}
+        now={now}
+        serverErrors={{ departure: "Departure can't be in the past." }}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('Departure'), {
+      target: { value: '2026-12-17T18:00' },
+    })
+    submit()
+
+    expect(
+      screen.queryByText("Departure can't be in the past."),
+    ).not.toBeInTheDocument()
+  })
 })

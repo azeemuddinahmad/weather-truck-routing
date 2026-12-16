@@ -4,6 +4,7 @@ import type { Place, TripPlan, TripRequest } from './types'
 const UNREACHABLE =
   "Can't reach the server. Check your connection and try again."
 const CHECK_FIELDS = 'Check the highlighted fields.'
+const UNREADABLE = "The server's answer couldn't be read. Try again."
 
 // ApiError is a failed call: a message for the user, plus one per invalid request field.
 export class ApiError extends Error {
@@ -58,6 +59,7 @@ async function call<T>(url: string, init: RequestInit): Promise<T> {
   }
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) throw toApiError(response.status, body)
+  if (body === null) throw new ApiError(UNREADABLE)
   return body as T
 }
 

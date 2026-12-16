@@ -9,8 +9,32 @@ interface RoutePanelProps {
   onSelect: (index: number) => void
 }
 
+const PLANNING = 'Finding truck routes and checking the weather along each one…'
+
 // RoutePanel compares the planned routes, or shows where planning stands.
-export function RoutePanel({ state, selected, onSelect }: RoutePanelProps) {
+export function RoutePanel(props: RoutePanelProps) {
+  return (
+    <>
+      {/* Always in the page: screen readers skip live regions that arrive with their text. */}
+      <p role="status" className="visually-hidden">
+        {announcement(props.state)}
+      </p>
+      <PanelBody {...props} />
+    </>
+  )
+}
+
+function announcement(state: PlanState): string {
+  if (state.status === 'loading') return PLANNING
+  if (state.status !== 'ready') return '' // a failure is announced by its alert
+  const count = state.plan.routes.length
+  const rank = state.plan.recommendation.order.indexOf(
+    state.plan.recommendation.route_index,
+  )
+  return `${count} ${count === 1 ? 'route' : 'routes'} found. Route ${rank + 1} is recommended.`
+}
+
+function PanelBody({ state, selected, onSelect }: RoutePanelProps) {
   switch (state.status) {
     case 'idle':
       return (
@@ -21,9 +45,9 @@ export function RoutePanel({ state, selected, onSelect }: RoutePanelProps) {
       )
     case 'loading':
       return (
-        <div role="status" className="route-panel__loading">
-          <span className="progress" aria-hidden="true" />
-          Finding truck routes and checking the weather along each one…
+        <div className="route-panel__loading" aria-hidden="true">
+          <span className="progress" />
+          {PLANNING}
         </div>
       )
     case 'failed':

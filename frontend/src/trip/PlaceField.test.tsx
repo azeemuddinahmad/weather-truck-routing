@@ -72,12 +72,14 @@ describe('PlaceField', () => {
     )
   })
 
-  it('does not search for fewer than 2 characters', async () => {
+  it('does not search for fewer than 2 characters', () => {
     const fetchMock = stubSuggestions()
     render(<Harness />)
 
+    vi.useFakeTimers()
     type('S')
-    await new Promise((resolve) => setTimeout(resolve, 400))
+    vi.advanceTimersByTime(1000)
+    vi.useRealTimers()
 
     expect(fetchMock).not.toHaveBeenCalled()
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
@@ -120,6 +122,31 @@ describe('PlaceField', () => {
       text: 'South Salt Lake, UT',
       place: PLACES[1],
     })
+  })
+
+  it('points at no option once the list closes', async () => {
+    stubSuggestions()
+    render(<Harness />)
+
+    type('Salt')
+    await screen.findAllByRole('option')
+    const input = screen.getByRole('combobox')
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(input).not.toHaveAttribute('aria-activedescendant')
+  })
+
+  it('keeps its status region in place for screen readers', async () => {
+    stubSuggestions(async () => Response.json({ results: [] }))
+    render(<Harness />)
+    const status = screen.getByRole('status')
+
+    type('Zzyzx Q')
+
+    await waitFor(() =>
+      expect(status).toHaveTextContent('No matching US places'),
+    )
   })
 
   it('clears the picked place when the text changes', async () => {

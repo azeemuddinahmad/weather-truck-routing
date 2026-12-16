@@ -12,7 +12,7 @@ import {
   type MapLayerMouseEvent,
   type MapRef,
 } from 'react-map-gl/maplibre'
-import type { PlannedRoute, TripPlan } from '../api/types'
+import type { Checkpoint, PlannedRoute, RestStop, TripPlan } from '../api/types'
 import {
   checkpointPoints,
   findCheckpoint,
@@ -34,7 +34,8 @@ const ATTRIBUTION = [
 ]
 
 type PopupTarget =
-  { kind: 'checkpoint'; index: number } | { kind: 'rest'; index: number }
+  | { kind: 'checkpoint'; checkpoint: Checkpoint }
+  | { kind: 'rest'; stop: RestStop }
 
 interface OpenPopup {
   plan: TripPlan
@@ -65,11 +66,9 @@ export default function TripMap({
   const lines = useMemo(() => routeLines(routes), [routes])
   const points = useMemo(() => checkpointPoints(routes), [routes])
   const route = routes.find((planned) => planned.index === selected)
-  // A popup belongs to one plan and route; selecting another hides it.
-  const target =
-    popup && popup.plan === plan && popup.route === selected
-      ? popup.target
-      : null
+  // A popup belongs to one plan and route; a new plan or selection closes it for good.
+  if (popup && (popup.plan !== plan || popup.route !== selected)) setPopup(null)
+  const target = popup?.target
 
   useEffect(() => {
     if (loaded && plan)
@@ -89,8 +88,8 @@ export default function TripMap({
     }
     const properties = feature.properties as Record<string, unknown>
     if (feature.layer.id === LAYER.checkpoints) {
-      if (findCheckpoint(routes, properties))
-        open({ kind: 'checkpoint', index: properties.checkpoint as number })
+      const checkpoint = findCheckpoint(routes, properties)
+      if (checkpoint) open({ kind: 'checkpoint', checkpoint })
     } else if (typeof properties.route === 'number') {
       onSelectRoute(properties.route)
     }
@@ -125,7 +124,7 @@ export default function TripMap({
         <Layer {...checkpointLayer(selected)} />
       </Source>
 
-      {route?.rest_stops.map((stop, index) => (
+      {route?.rest_stops.map((stop) => (
         <Marker
           key={stop.start}
           longitude={stop.lon}
@@ -134,7 +133,7 @@ export default function TripMap({
           onClick={(event) => {
             // Keep the map's own click from closing the popup this opens.
             event.originalEvent.stopPropagation()
-            open({ kind: 'rest', index })
+            open({ kind: 'rest', stop })
           }}
         >
           <button
@@ -150,13 +149,7 @@ export default function TripMap({
         </Marker>
       ))}
 
-      {route && target && (
-        <MapPopup
-          route={route}
-          target={target}
-          onClose={() => setPopup(null)}
-        />
-      )}
+      {target && <MapPopup target={target} onClose={() => setPopup(null)} />}
 
       {children}
     </Map>
@@ -164,19 +157,13 @@ export default function TripMap({
 }
 
 function MapPopup({
-  route,
   target,
   onClose,
 }: {
-  route: PlannedRoute
   target: PopupTarget
   onClose: () => void
 }) {
-  const place =
-    target.kind === 'checkpoint'
-      ? route.checkpoints[target.index]
-      : route.rest_stops[target.index]
-  if (!place) return null
+  const place = target.kind === 'checkpoint' ? target.checkpoint : target.stop
   return (
     <Popup
       longitude={place.lon}
@@ -187,9 +174,9 @@ function MapPopup({
       onClose={onClose}
     >
       {target.kind === 'checkpoint' ? (
-        <CheckpointDetails checkpoint={route.checkpoints[target.index]} />
+        <CheckpointDetails checkpoint={target.checkpoint} />
       ) : (
-        <RestStopDetails stop={route.rest_stops[target.index]} />
+        <RestStopDetails stop={target.stop} />
       )}
     </Popup>
   )

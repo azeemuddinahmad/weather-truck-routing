@@ -173,6 +173,20 @@ describe('TripMap', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('forgets a popup once another route is selected', () => {
+    const plan = threeRoutes()
+    const { rerender } = render(
+      <TripMap plan={plan} selected={1} onSelectRoute={vi.fn()} />,
+    )
+    clickMap(LAYER.checkpoints, { route: 1, checkpoint: 0 })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    rerender(<TripMap plan={plan} selected={0} onSelectRoute={vi.fn()} />)
+    rerender(<TripMap plan={plan} selected={1} onSelectRoute={vi.fn()} />)
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('shows missing readings in an Unknown checkpoint popup', () => {
     render(
       <TripMap

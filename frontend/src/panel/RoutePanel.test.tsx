@@ -44,6 +44,29 @@ describe('RoutePanel', () => {
     )
   })
 
+  it('announces the outcome in a status region that stays in place', () => {
+    const onSelect = vi.fn()
+    const { rerender } = render(
+      <RoutePanel
+        state={{ status: 'loading', trip: threeRoutes().request }}
+        selected={null}
+        onSelect={onSelect}
+      />,
+    )
+    const status = screen.getByRole('status')
+
+    rerender(
+      <RoutePanel
+        state={{ status: 'ready', plan: threeRoutes() }}
+        selected={1}
+        onSelect={onSelect}
+      />,
+    )
+
+    expect(screen.getByRole('status')).toBe(status)
+    expect(status).toHaveTextContent('3 routes found. Route 1 is recommended.')
+  })
+
   it('shows why planning failed', () => {
     renderPanel({
       status: 'failed',

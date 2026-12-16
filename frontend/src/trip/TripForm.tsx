@@ -33,7 +33,7 @@ export function TripForm({
     origin: { text: '', place: null },
     destination: { text: '', place: null },
     departure: toLocalInput(nextFullHour(now())),
-    load: '',
+    load_lb: '',
     interval: 25,
   }))
   const [errors, setErrors] = useState<TripErrors>({})
@@ -43,9 +43,8 @@ export function TripForm({
 
   function update<K extends keyof TripDraft>(key: K, value: TripDraft[K]) {
     setDraft((current) => ({ ...current, [key]: value }))
-    const field: TripField | null =
-      key === 'load' ? 'load_lb' : key === 'interval' ? null : key
-    if (!field) return
+    if (key === 'interval') return
+    const field = key as TripField // every other draft key is a validated field
     setErrors((current) => {
       const next = { ...current }
       delete next[field]
@@ -56,12 +55,12 @@ export function TripForm({
 
   function plan(next: TripDraft) {
     const result = validateTrip(next, now())
-    setEdited(new Set())
     if (!result.ok) {
       setErrors(result.errors)
       return
     }
     setErrors({})
+    setEdited(new Set())
     onPlan(result.trip)
   }
 
@@ -78,7 +77,7 @@ export function TripForm({
         place: example.destination,
       },
       departure: toLocalInput(nextFullHour(now())),
-      load: String(example.loadLb),
+      load_lb: String(example.loadLb),
       interval: example.interval,
     }
     setDraft(next)
@@ -142,10 +141,10 @@ export function TripForm({
             max={MAX_LOAD_LB}
             step={500}
             placeholder="42000"
-            value={draft.load}
+            value={draft.load_lb}
             aria-invalid={loadError ? true : undefined}
             aria-describedby={loadError ? 'load-error' : 'load-hint'}
-            onChange={(event) => update('load', event.target.value)}
+            onChange={(event) => update('load_lb', event.target.value)}
           />
           {loadError ? (
             <p id="load-error" className="field__error">

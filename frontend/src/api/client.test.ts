@@ -123,6 +123,14 @@ describe('planTrip', () => {
     )
   })
 
+  it('rejects a success that is not JSON', async () => {
+    stubFetch(async () => new Response('<html>proxy page</html>'))
+
+    await expect(planTrip(TRIP)).rejects.toThrow(
+      "The server's answer couldn't be read. Try again.",
+    )
+  })
+
   it('explains when the server is unreachable', async () => {
     stubFetch(async () => {
       throw new TypeError('Failed to fetch')

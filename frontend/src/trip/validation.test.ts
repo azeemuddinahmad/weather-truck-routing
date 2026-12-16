@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   departureLimits,
   nextFullHour,
@@ -17,7 +17,7 @@ function draft(overrides: Partial<TripDraft> = {}): TripDraft {
     origin: { text: CHICAGO.label, place: CHICAGO },
     destination: { text: DENVER.label, place: DENVER },
     departure: '2026-12-17T15:00',
-    load: '42000',
+    load_lb: '42000',
     interval: 25,
     ...overrides,
   }
@@ -86,11 +86,11 @@ describe('validateTrip', () => {
     ['-1', 'Load must be between 0 and 45,000 lb.'],
     ['45001', 'Load must be between 0 and 45,000 lb.'],
   ])('rejects load %j', (load, message) => {
-    expect(errorsOf(draft({ load }))).toEqual({ load_lb: message })
+    expect(errorsOf(draft({ load_lb: load }))).toEqual({ load_lb: message })
   })
 
   it.each(['0', '45000', '12500.5'])('accepts load %s', (load) => {
-    expect(errorsOf(draft({ load }))).toEqual({})
+    expect(errorsOf(draft({ load_lb: load }))).toEqual({})
   })
 })
 
@@ -100,6 +100,15 @@ describe('departure helpers', () => {
     expect(nextFullHour(new Date('2026-12-17T15:00:00Z')).toISOString()).toBe(
       '2026-12-17T16:00:00.000Z',
     )
+  })
+
+  it('rounds to a full local hour in a half-hour zone', () => {
+    vi.stubEnv('TZ', 'Asia/Kolkata')
+    try {
+      expect(toLocalInput(nextFullHour(NOW))).toBe('2026-12-17T20:00')
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('formats a local datetime-local value', () => {
