@@ -1,0 +1,357 @@
+{
+  "about": "Checkpoint risk cases shared by the Python and TypeScript classifiers: a forecast (null when missing) and load in; level, reason and whether a load rule raised it out.",
+  "cases": [
+    {
+      "name": "wind just under 25 mph is Low",
+      "forecast": { "wind_mph": 24.9, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "low",
+      "reason": "Wind 24.9 mph → Low",
+      "load_rule_applied": false
+    },
+    {
+      "name": "wind at 25 mph is Moderate",
+      "forecast": { "wind_mph": 25, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "moderate",
+      "reason": "Wind 25 mph → Moderate",
+      "load_rule_applied": false
+    },
+    {
+      "name": "wind just under 35 mph is Moderate",
+      "forecast": { "wind_mph": 34.9, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "moderate",
+      "reason": "Wind 34.9 mph → Moderate",
+      "load_rule_applied": false
+    },
+    {
+      "name": "wind at 35 mph is High",
+      "forecast": { "wind_mph": 35, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "high",
+      "reason": "Wind 35 mph → High",
+      "load_rule_applied": false
+    },
+    {
+      "name": "wind just under 45 mph is High",
+      "forecast": { "wind_mph": 44.9, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "high",
+      "reason": "Wind 44.9 mph → High",
+      "load_rule_applied": false
+    },
+    {
+      "name": "wind at 45 mph is Severe",
+      "forecast": { "wind_mph": 45, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "severe",
+      "reason": "Wind 45 mph → Severe",
+      "load_rule_applied": false
+    },
+    {
+      "name": "wind just under 55 mph is Severe",
+      "forecast": { "wind_mph": 54.9, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "severe",
+      "reason": "Wind 54.9 mph → Severe",
+      "load_rule_applied": false
+    },
+    {
+      "name": "wind at 55 mph is No Travel",
+      "forecast": { "wind_mph": 55, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "no_travel",
+      "reason": "Wind 55 mph → No Travel",
+      "load_rule_applied": false
+    },
+    {
+      "name": "rain just under 0.10 in/hr is Low, and Low ties go to wind",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 0.09, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "low",
+      "reason": "Wind 5 mph → Low",
+      "load_rule_applied": false
+    },
+    {
+      "name": "rain at 0.10 in/hr is Moderate",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 0.1, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "moderate",
+      "reason": "Rain 0.1 in/hr → Moderate",
+      "load_rule_applied": false
+    },
+    {
+      "name": "rain just under 0.25 in/hr is Moderate",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 0.249, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "moderate",
+      "reason": "Rain 0.249 in/hr → Moderate",
+      "load_rule_applied": false
+    },
+    {
+      "name": "rain at 0.25 in/hr is High",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 0.25, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "high",
+      "reason": "Rain 0.25 in/hr → High",
+      "load_rule_applied": false
+    },
+    {
+      "name": "rain just under 0.50 in/hr is High",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 0.499, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "high",
+      "reason": "Rain 0.499 in/hr → High",
+      "load_rule_applied": false
+    },
+    {
+      "name": "rain at 0.50 in/hr is Severe",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 0.5, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "severe",
+      "reason": "Rain 0.5 in/hr → Severe",
+      "load_rule_applied": false
+    },
+    {
+      "name": "rain at exactly 1.00 in/hr is still Severe",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 1.0, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "severe",
+      "reason": "Rain 1 in/hr → Severe",
+      "load_rule_applied": false
+    },
+    {
+      "name": "rain just over 1.00 in/hr is No Travel",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 1.001, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "no_travel",
+      "reason": "Rain 1.001 in/hr → No Travel",
+      "load_rule_applied": false
+    },
+    {
+      "name": "snow just under 0.5 in/hr is Low",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 0, "snow_in_hr": 0.49 },
+      "load_lb": 10000,
+      "level": "low",
+      "reason": "Wind 5 mph → Low",
+      "load_rule_applied": false
+    },
+    {
+      "name": "snow at 0.5 in/hr is Moderate",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 0, "snow_in_hr": 0.5 },
+      "load_lb": 10000,
+      "level": "moderate",
+      "reason": "Snow 0.5 in/hr → Moderate",
+      "load_rule_applied": false
+    },
+    {
+      "name": "snow just under 1.0 in/hr is Moderate",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 0, "snow_in_hr": 0.99 },
+      "load_lb": 10000,
+      "level": "moderate",
+      "reason": "Snow 0.99 in/hr → Moderate",
+      "load_rule_applied": false
+    },
+    {
+      "name": "snow at 1.0 in/hr is High",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 0, "snow_in_hr": 1.0 },
+      "load_lb": 10000,
+      "level": "high",
+      "reason": "Snow 1 in/hr → High",
+      "load_rule_applied": false
+    },
+    {
+      "name": "snow just under 2.0 in/hr is High",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 0, "snow_in_hr": 1.99 },
+      "load_lb": 10000,
+      "level": "high",
+      "reason": "Snow 1.99 in/hr → High",
+      "load_rule_applied": false
+    },
+    {
+      "name": "snow at 2.0 in/hr is Severe",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 0, "snow_in_hr": 2.0 },
+      "load_lb": 10000,
+      "level": "severe",
+      "reason": "Snow 2 in/hr → Severe",
+      "load_rule_applied": false
+    },
+    {
+      "name": "snow at exactly 3.0 in/hr is still Severe",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 0, "snow_in_hr": 3.0 },
+      "load_lb": 10000,
+      "level": "severe",
+      "reason": "Snow 3 in/hr → Severe",
+      "load_rule_applied": false
+    },
+    {
+      "name": "snow just over 3.0 in/hr is No Travel",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 0, "snow_in_hr": 3.01 },
+      "load_lb": 10000,
+      "level": "no_travel",
+      "reason": "Snow 3.01 in/hr → No Travel",
+      "load_rule_applied": false
+    },
+    {
+      "name": "45 mph with exactly 30,000 lb stays Severe",
+      "forecast": { "wind_mph": 45, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 30000,
+      "level": "severe",
+      "reason": "Wind 45 mph → Severe",
+      "load_rule_applied": false
+    },
+    {
+      "name": "45 mph with 30,001 lb is raised to No Travel",
+      "forecast": { "wind_mph": 45, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 30001,
+      "level": "no_travel",
+      "reason": "Wind 45 mph + 30,001 lb → No Travel",
+      "load_rule_applied": true
+    },
+    {
+      "name": "just under 55 mph with 30,001 lb is raised to No Travel",
+      "forecast": { "wind_mph": 54.9, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 30001,
+      "level": "no_travel",
+      "reason": "Wind 54.9 mph + 30,001 lb → No Travel",
+      "load_rule_applied": true
+    },
+    {
+      "name": "just under 45 mph with 30,001 lb stays High",
+      "forecast": { "wind_mph": 44.9, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 30001,
+      "level": "high",
+      "reason": "Wind 44.9 mph → High",
+      "load_rule_applied": false
+    },
+    {
+      "name": "35 mph with exactly 40,000 lb stays High",
+      "forecast": { "wind_mph": 35, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 40000,
+      "level": "high",
+      "reason": "Wind 35 mph → High",
+      "load_rule_applied": false
+    },
+    {
+      "name": "35 mph with 40,001 lb is raised to Severe",
+      "forecast": { "wind_mph": 35, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 40001,
+      "level": "severe",
+      "reason": "Wind 35 mph + 40,001 lb → Severe",
+      "load_rule_applied": true
+    },
+    {
+      "name": "just under 45 mph with 40,001 lb is raised to Severe",
+      "forecast": { "wind_mph": 44.9, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 40001,
+      "level": "severe",
+      "reason": "Wind 44.9 mph + 40,001 lb → Severe",
+      "load_rule_applied": true
+    },
+    {
+      "name": "just under 35 mph with 40,001 lb stays Moderate",
+      "forecast": { "wind_mph": 34.9, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 40001,
+      "level": "moderate",
+      "reason": "Wind 34.9 mph → Moderate",
+      "load_rule_applied": false
+    },
+    {
+      "name": "45 mph with 40,001 lb takes the heavier No Travel rule",
+      "forecast": { "wind_mph": 45, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 40001,
+      "level": "no_travel",
+      "reason": "Wind 45 mph + 40,001 lb → No Travel",
+      "load_rule_applied": true
+    },
+    {
+      "name": "55 mph is No Travel with no load",
+      "forecast": { "wind_mph": 55, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 0,
+      "level": "no_travel",
+      "reason": "Wind 55 mph → No Travel",
+      "load_rule_applied": false
+    },
+    {
+      "name": "55 mph is No Travel with a heavy load, without a load rule",
+      "forecast": { "wind_mph": 55, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 80000,
+      "level": "no_travel",
+      "reason": "Wind 55 mph → No Travel",
+      "load_rule_applied": false
+    },
+    {
+      "name": "spec example: 38 mph with 42,000 lb is Severe",
+      "forecast": { "wind_mph": 38, "rain_in_hr": 0, "snow_in_hr": 0 },
+      "load_lb": 42000,
+      "level": "severe",
+      "reason": "Wind 38 mph + 42,000 lb → Severe",
+      "load_rule_applied": true
+    },
+    {
+      "name": "the worst condition decides: rain",
+      "forecast": { "wind_mph": 30, "rain_in_hr": 0.3, "snow_in_hr": 0.6 },
+      "load_lb": 10000,
+      "level": "high",
+      "reason": "Rain 0.3 in/hr → High",
+      "load_rule_applied": false
+    },
+    {
+      "name": "the worst condition decides: snow",
+      "forecast": { "wind_mph": 30, "rain_in_hr": 0.1, "snow_in_hr": 2.5 },
+      "load_lb": 10000,
+      "level": "severe",
+      "reason": "Snow 2.5 in/hr → Severe",
+      "load_rule_applied": false
+    },
+    {
+      "name": "a wind and rain tie goes to wind",
+      "forecast": { "wind_mph": 46, "rain_in_hr": 0.6, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "severe",
+      "reason": "Wind 46 mph → Severe",
+      "load_rule_applied": false
+    },
+    {
+      "name": "a rain and snow tie goes to rain",
+      "forecast": { "wind_mph": 5, "rain_in_hr": 0.6, "snow_in_hr": 2.5 },
+      "load_lb": 10000,
+      "level": "severe",
+      "reason": "Rain 0.6 in/hr → Severe",
+      "load_rule_applied": false
+    },
+    {
+      "name": "a load rule that does not decide the level is not reported",
+      "forecast": { "wind_mph": 38, "rain_in_hr": 1.5, "snow_in_hr": 0 },
+      "load_lb": 42000,
+      "level": "no_travel",
+      "reason": "Rain 1.5 in/hr → No Travel",
+      "load_rule_applied": false
+    },
+    {
+      "name": "a load-raised wind that ties with rain decides the level",
+      "forecast": { "wind_mph": 38, "rain_in_hr": 0.6, "snow_in_hr": 0 },
+      "load_lb": 42000,
+      "level": "severe",
+      "reason": "Wind 38 mph + 42,000 lb → Severe",
+      "load_rule_applied": true
+    },
+    {
+      "name": "a missing reading is Unknown, even beside a calm one",
+      "forecast": { "wind_mph": 5, "rain_in_hr": null, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "unknown",
+      "reason": "Forecast unavailable → Unknown",
+      "load_rule_applied": false
+    },
+    {
+      "name": "a missing forecast is Unknown",
+      "forecast": null,
+      "load_lb": 42000,
+      "level": "unknown",
+      "reason": "Forecast unavailable → Unknown",
+      "load_rule_applied": false
+    }
+  ]
+}

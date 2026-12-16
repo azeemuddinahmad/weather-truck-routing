@@ -27,12 +27,12 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 
 **Objective:** pure, fully tested domain logic (no I/O) for checkpoint risk, rest breaks and route ranking.
 
-- [ ] 2.1 Risk rules as one data table (thresholds and load rules), plus a classifier for each condition (wind mph, rain in/hr, snow in/hr) that reads it. Check: tests at every threshold edge.
-- [ ] 2.2 Checkpoint level is the worst of wind (after load rules), rain and snow. It carries a reason naming the deciding condition, and whether a load rule raised it (e.g. "Wind 38 mph + 42,000 lb → Severe"). A missing forecast gives Unknown. Check: tests at the edges of both wind and weight (30,000/30,001 lb; 40,000/40,001 lb), and for Unknown.
-- [ ] 2.3 Shared golden cases file (inputs → level and reason) that the Python tests run now and the TypeScript tests run in phase 4. Check: pytest runs every case.
-- [ ] 2.4 Driving schedule: turns cumulative driving time into clock time under simplified rules for truck drivers' hours. A 30-min break comes after 8 h of driving; driving stops at 11 h, or 14 h after coming on duty; then 10 h off. Output is ETAs plus rest stops (start, end, mile). Check: tests for short, 1-day and multi-day trips.
-- [ ] 2.5 Route scoring: miles at each level, mile-weighted average risk, Unknown miles and total trip time. Check: tests on hand-built checkpoint lists.
-- [ ] 2.6 Recommendation ranking with a short reason naming the deciding criterion and its values. Check: one test for each criterion deciding the outcome, plus a tie.
+- [x] 2.1 Risk rules as one data table (thresholds and load rules), plus a classifier for each condition (wind mph, rain in/hr, snow in/hr) that reads it. Check: tests at every threshold edge.
+- [x] 2.2 Checkpoint level is the worst of wind (after load rules), rain and snow. It carries a reason naming the deciding condition, and whether a load rule raised it (e.g. "Wind 38 mph + 42,000 lb → Severe"). A missing forecast gives Unknown. Check: tests at the edges of both wind and weight (30,000/30,001 lb; 40,000/40,001 lb), and for Unknown.
+- [x] 2.3 Shared golden cases file (inputs → level and reason) that the Python tests run now and the TypeScript tests run in phase 4. Check: pytest runs every case.
+- [x] 2.4 Driving schedule: turns cumulative driving time into clock time under simplified rules for truck drivers' hours. A 30-min break comes after 8 h of driving; driving stops at 11 h, or 14 h after coming on duty; then 10 h off. Output is ETAs plus rest stops (start, end, mile). Check: tests for short, 1-day and multi-day trips.
+- [x] 2.5 Route scoring: miles at each level, mile-weighted average risk, Unknown miles and total trip time. Check: tests on hand-built checkpoint lists.
+- [x] 2.6 Recommendation ranking with a short reason naming the deciding criterion and its values. Check: one test for each criterion deciding the outcome, plus a tie.
 
 ## Phase 3 — Trip planning API
 
@@ -103,7 +103,7 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 - Wind risk uses sustained speed; gusts are shown but not classified.
 - Load rules: ≥55 mph is No Travel for any load; 45–<55 mph with >30,000 lb is No Travel; 35–<45 mph with >40,000 lb is Severe.
 - Each segment between consecutive checkpoints counts at the worse level of its two ends. Average risk is mile-weighted, with Low=0 … No Travel=4. Unknown miles are left out of the average and shown separately; they never count as Low.
-- Ranking order: fewest No Travel miles, then fewest Severe miles, fewest High miles, lowest average risk, shortest total trip time.
+- Ranking order: fewest No Travel miles, then fewest Severe miles, fewest High miles, lowest average risk, shortest total trip time. Routes with any Unknown miles rank after every fully checked route and use the same order among themselves. If every route has Unknown miles, the recommendation carries an incomplete-weather warning.
 - The interval (10/25/50 mi) is chosen by the user. ETAs are TomTom truck driving times plus the phase 2 rest breaks. Departure is limited to now through 7 days ahead.
 - Heatmap hour 0 is the departure hour. The heatmap uses the same rules and load as the checkpoints, on an evenly spaced grid so its colour reflects risk, not how dense the points are.
 - OpenFreeMap/OSM, TomTom and Open-Meteo (CC BY 4.0) attribution is shown on the map.
@@ -113,3 +113,5 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 ## Results
 
 - 2026-12-16 · 1.1–1.5 · opus: Makefile, Django 6.1 + DRF in `backend/` (pip/venv, ruff, pytest-django; env read from root `.env`), Vite 8 + React 19 + TS 6.0.3 in `frontend/` (Vitest, ESLint, Prettier), CI workflow; help/setup/lint/test/build pass. Left for phase 7: require `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS` in production; `make dev` leaves Vite running if Django fails.
+- 2026-12-16 · 2.1–2.6 · opus: pure `backend/domain/` (risk, schedule, scoring, ranking) with 125 tests; 44 golden cases in `shared/risk-golden-cases.json`. Calls: ties go to wind, then rain, then snow; a segment with one Unknown end takes the known level unless that level is Low; ranking compares at display precision. Open: level labels and scores aren't in the rules table yet (serve them in 3.6).
+- 2026-12-16 · 2.6 · opus: per the user's decision, routes with any Unknown miles rank after fully checked ones; `Ranking.incomplete_weather` is set, with a warning in the reason, when every route has Unknown miles (133 backend tests).
