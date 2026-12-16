@@ -140,7 +140,7 @@ Each section below lists what to click (**Do**) and what to say (**Say**).
   - `api/` holds the DRF endpoints.
 - **One rules table** drives both classifiers. 44 golden cases run in pytest and in Vitest, so the
   server and browser always agree.
-- **Tests:** 329 backend tests cover every threshold and weight edge, schedule rule and ranking
+- **Tests:** 330 backend tests cover every threshold and weight edge, schedule rule and ranking
   criterion, with recorded provider fixtures and no network. There are 303 frontend tests, and 4
   Playwright end-to-end tests at laptop and phone widths.
 - **CI:** GitHub Actions runs lint, tests and e2e on every PR. Each phase was its own PR with a code

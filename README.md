@@ -28,7 +28,8 @@ make setup             # backend venv in backend/.venv, frontend node_modules, P
 make dev               # http://localhost:5173, with /api proxied to Django on :8000
 ```
 
-Then pick an example trip. **Salt Lake City → Cheyenne** follows windy I-80 with a 42,000 lb load.
+Then pick an example trip: it plans at once, departing at the next full hour. **Salt Lake City →
+Cheyenne** follows windy I-80 with a 42,000 lb load.
 
 ### Make targets
 
@@ -144,7 +145,8 @@ are never classified. Rain is `rain + showers`, and snow is `snowfall`, both per
 - 45 – < 55 mph with a load **over** 30,000 lb is No Travel.
 - 35 – < 45 mph with a load **over** 40,000 lb is Severe.
 
-At exactly 30,000 or 40,000 lb, no load rule applies.
+A rule needs a load strictly over its limit. At exactly 30,000 lb, 45 – < 55 mph stays Severe. At
+exactly 40,000 lb, 35 – < 45 mph stays High, but 45 – < 55 mph is still No Travel.
 
 **Combining.**
 
@@ -189,7 +191,8 @@ route by driving time.
   values by the hour's end, so 14:20 uses the 15:00 value and 15:00 uses 15:00. The heatmap's hour 0
   is picked the same way from the departure time.
 - **Departure window:** from 15 min in the past (a grace period, so a slow form fill still plans) to
-  7 days ahead. A departure within 1 min of now is sent to TomTom as `departAt=now`.
+  7 days ahead. A departure in the past or less than 1 min ahead is sent to TomTom as
+  `departAt=now`; ETAs still count from the entered departure.
 
 ### Route scores
 
@@ -219,14 +222,14 @@ Comparisons use display precision:
 - Trip time is compared in whole minutes.
 
 A full tie keeps TomTom's order. The recommendation's reason names the first criterion that separates
-the winner from the runner-up, e.g. `Fewest Severe miles: 0 mi vs 50 mi`. When every route has Unknown
+the winner from the runner-up, e.g. `Fewest Severe miles: 0.0 mi vs 50.0 mi`. When every route has Unknown
 miles, the reason ends with an incomplete-weather warning and the panel shows a callout.
 
 ### Alternatives
 
 - TomTom is asked for 2 alternatives.
 - **Near-duplicates are dropped.** Two routes are near-duplicates when ≥ 90% of each one's points, sampled every
-  0.5 mi, lie within about a mile of the other's (neighbouring 0.015° cells).
+  0.5 mi, lie within about 1–2 mi of the other's (the same or a neighbouring 0.015° cell).
 - **Detours fill any gap.** If fewer than 3 distinct routes remain, the app routes via waypoints offset
   either side of the first route's midpoint: first by 15%, then by 30% of the straight-line trip length.
 - If 3 still can't be found, the response returns what it has, with a notice.
@@ -241,19 +244,25 @@ miles, the reason ends with an incomplete-weather warning and the panel shows a 
   - Each point's weight is its level for the slider's hour.
   - The kernel radius is 1.5 grid spacings.
   - Unknown shows as a gap.
+  - The browser adds a ring of empty lattice points within 1.5 spacings of the grid. Each copies its
+    nearest grid point's levels and has no forecast of its own, so the corridor's edge doesn't fade.
   - The layer sits under the routes and hides from zoom 13.
+  - If any Open-Meteo request is refused, fails or takes over 10 s, the whole heatmap shows
+    "Heatmap temporarily unavailable" and the routes keep working.
 - **Slider.** It moves in 15-min steps; arrow keys move 1 h.
+- **Map.** Routes are named by rank (Route 1 is recommended). Only the selected route's checkpoints
+  and rest stops are drawn. Times show in the browser's timezone; the API stores and returns UTC.
 
 ## API reference
 
 Every endpoint is under `/api/`, has no trailing slash and returns JSON.
 
-| Method and path                  | Purpose                                                                                                           |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `GET /api/health`                | `{"status": "ok"}`; the page calls it on load as a warm-up                                                        |
-| `GET /api/places/suggest?q=Chey` | Up to 5 US places: `{"results": [{"label", "lat", "lon"}]}`; `q` is 2–100 characters                              |
-| `GET /api/risk-rules`            | The rules table: `levels` (label, score), `conditions` (bands with threshold and inclusive edge) and `load_rules` |
-| `POST /api/trips/plan`           | Plans a trip (below)                                                                                              |
+| Method and path                  | Purpose                                                                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/health`                | `{"status": "ok"}`; the page calls it on load as a warm-up                                                               |
+| `GET /api/places/suggest?q=Chey` | Up to 5 US places: `{"results": [{"label", "lat", "lon"}]}`; `q` is 2–100 characters                                     |
+| `GET /api/risk-rules`            | The rules table: `levels` (level, label, score), `conditions` (bands with threshold and inclusive edge) and `load_rules` |
+| `POST /api/trips/plan`           | Plans a trip (below)                                                                                                     |
 
 **`POST /api/trips/plan` request**
 
@@ -274,11 +283,12 @@ at least 0.1 mi apart.
 **Response.** Times are UTC ISO strings, distances are in miles, and levels are `low`, `moderate`,
 `high`, `severe`, `no_travel` or `unknown`.
 
+- `request`: the validated input, with the departure in UTC.
 - `routes[]`: in search order, each with:
   - `index`, `distance_mi`, `driving_s`, `trip_s`, `departure`, `arrival`;
   - `geometry` as `[lon, lat]` pairs;
   - `checkpoints[]`: `mile`, `lat`, `lon`, `eta`, `weather` (`wind_mph`, `gust_mph`, `rain_in_hr`,
-    `snow_in_hr`), `level`, `reason`, `load_rule_applied`;
+    `snow_in_hr`, or `null` when unavailable), `level`, `reason`, `load_rule_applied`;
   - `rest_stops[]`: `kind` (`break` or `off_duty`), `start`, `end`, `mile`, `lat`, `lon`;
   - `segments[]`;
   - `score`: `miles_by_level`, `unknown_miles`, `average_risk`.
@@ -342,10 +352,10 @@ The map's attribution control credits all of them: "Routes © TomTom", "Weather 
      defines both services.
    - Keep "Enable access to System Environment Variables" on (the default). `VERCEL_ENV` switches on
      the deployed settings.
-3. Under Environment Variables, set these for Production and Preview:
-   - `TOMTOM_API_KEY`;
-   - `DJANGO_SECRET_KEY`, from `python3 -c "import secrets; print(secrets.token_urlsafe(50))"`;
-   - `DJANGO_ALLOWED_HOSTS`, only for a custom domain.
+3. Under Environment Variables, set the two required variables from the table above for Production
+   and Preview: `TOMTOM_API_KEY`, and `DJANGO_SECRET_KEY` from
+   `python3 -c "import secrets; print(secrets.token_urlsafe(50))"`. Add `DJANGO_ALLOWED_HOSTS` only
+   for a custom domain.
 4. Under Settings → Git, make sure the **production branch is `release`** (the repo's default
    branch).
 5. Deploy. Every push to `release` then deploys to production, and other branches get preview URLs.
@@ -364,7 +374,7 @@ run).
 
 ## Testing and CI
 
-- **Backend:** 329 pytest tests. They cover every threshold edge, load-rule weight edge, schedule rule
+- **Backend:** 330 pytest tests. They cover every threshold edge, load-rule weight edge, schedule rule
   and ranking criterion. The 44 golden cases run here, and TomTom and Open-Meteo are exercised against
   recorded fixtures. Tests never touch the network.
 - **Frontend:** 303 Vitest tests. They cover the same 44 golden cases through the TypeScript
