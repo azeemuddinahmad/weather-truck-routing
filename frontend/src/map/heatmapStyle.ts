@@ -2,12 +2,14 @@
 import type { FeatureCollection, Point } from 'geojson'
 import type { ExpressionSpecification } from 'maplibre-gl'
 import type { LayerProps } from 'react-map-gl/maplibre'
+import { mercatorScale } from '../geo'
 import type { CorridorGrid, HeatmapPoint } from '../heatmap/corridorHeatmap'
 import { RISK_LEVELS, type RiskLevel } from '../risk/rules'
 import { riskColor } from '../risk/scale'
 import { LAYER } from './layers'
 
-// HeatmapProps holds a point's level code (an index into RISK_LEVELS) per frame: f0 … f48.
+// HeatmapProps holds a point's level code (an index into RISK_LEVELS) per frame, f0 … f48,
+// and its Web Mercator scale, `mercator`, which sizes its kernel.
 export type HeatmapProps = Record<string, number>
 
 // HEATMAP_WEIGHTS rises evenly from Low to No Travel; Unknown adds nothing, so it shows as a gap.
@@ -32,8 +34,8 @@ const SCORED = RISK_LEVELS.filter((level) => level !== 'unknown')
 
 const RADIUS_SPACINGS = 1.5 // wide enough to blend the lattice, narrow enough to keep a lone point's level
 const GAUSS_COEF = 0.3989422804014327 // MapLibre's kernel peaks here and falls as exp(-4.5 ρ²), ρ in radii
-// An even lattice sums its kernels to GAUSS_COEF·π/4.5·(r/s)²; dividing by that makes
-// a one-level field's density equal its weight, so the colour ramp reads levels, not crowding.
+// HEATMAP_INTENSITY divides out an even lattice's kernel sum, GAUSS_COEF·π/4.5·(r/s)², so a
+// one-level field's density is its weight and the colour ramp reads levels, not crowding.
 export const HEATMAP_INTENSITY =
   1 / (GAUSS_COEF * (Math.PI / 4.5) * RADIUS_SPACINGS ** 2)
 
@@ -52,9 +54,12 @@ export function heatmapFeatures(
     features: points.map(({ lon, lat, levels }) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [lon, lat] },
-      properties: Object.fromEntries(
-        Array.from(levels, (code, frame) => [`f${frame}`, code]),
-      ),
+      properties: {
+        ...Object.fromEntries(
+          Array.from(levels, (code, frame) => [`f${frame}`, code]),
+        ),
+        mercator: mercatorScale(lat),
+      },
     })),
   }
 }
@@ -73,23 +78,21 @@ export function heatmapWeight(frame: number): ExpressionSpecification {
   ] as unknown as ExpressionSpecification
 }
 
-// heatmapRadius is RADIUS_SPACINGS grid spacings in pixels at every zoom, near `latitude`.
-export function heatmapRadius(
-  spacingMi: number,
-  latitude: number,
-): ExpressionSpecification {
-  const pxPerMile =
-    WORLD_PX / (EARTH_CIRCUMFERENCE_MI * Math.cos((latitude * Math.PI) / 180))
-  const radius = RADIUS_SPACINGS * spacingMi * pxPerMile
+// heatmapRadius is RADIUS_SPACINGS grid spacings in pixels at every zoom and at each point's
+// latitude, where Web Mercator draws the miles-even lattice wider apart the further north.
+export function heatmapRadius(spacingMi: number): ExpressionSpecification {
+  const radius =
+    (RADIUS_SPACINGS * spacingMi * WORLD_PX) / EARTH_CIRCUMFERENCE_MI
+  const scaled = (pixels: number) => ['*', pixels, ['get', 'mercator']]
   return [
     'interpolate',
     ['exponential', 2],
     ['zoom'],
     0,
-    radius,
+    scaled(radius),
     MAX_ZOOM,
-    radius * 2 ** MAX_ZOOM,
-  ]
+    scaled(radius * 2 ** MAX_ZOOM),
+  ] as unknown as ExpressionSpecification
 }
 
 // HEATMAP_COLOR holds each level's colour on a band around its weight, blending between bands
@@ -122,9 +125,6 @@ export function heatmapKeyGradient(): string {
 
 // heatmapLayer styles the corridor grid for `frame`, sized to its spacing.
 export function heatmapLayer(grid: CorridorGrid, frame: number): LayerProps {
-  const latitudes = grid.points.map(([, lat]) => lat)
-  const latitude =
-    latitudes.reduce((sum, lat) => sum + lat, 0) / (latitudes.length || 1)
   return {
     id: LAYER.heatmap,
     type: 'heatmap',
@@ -132,7 +132,7 @@ export function heatmapLayer(grid: CorridorGrid, frame: number): LayerProps {
     paint: {
       'heatmap-weight': heatmapWeight(frame),
       'heatmap-intensity': HEATMAP_INTENSITY,
-      'heatmap-radius': heatmapRadius(grid.spacing_mi, latitude),
+      'heatmap-radius': heatmapRadius(grid.spacing_mi),
       'heatmap-color': HEATMAP_COLOR,
       'heatmap-opacity': OPACITY,
     },

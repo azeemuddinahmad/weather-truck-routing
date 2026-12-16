@@ -162,4 +162,35 @@ describe('useCorridorHeatmap', () => {
       points: [{ lon: -104.8, lat: 41.14 }],
     })
   })
+
+  it('keeps the risk rules when a plan is replaced while its forecast loads', async () => {
+    // The first plan's forecast never answers; replacing the plan aborts it.
+    const fetchMock = stubFetch()
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/risk-rules') return Response.json(recordedRules)
+      if (new URL(url).searchParams.get('longitude') === '-111.9') {
+        return new Promise((_resolve, reject) =>
+          init?.signal?.addEventListener('abort', () =>
+            reject(init.signal?.reason),
+          ),
+        )
+      }
+      return Response.json(openMeteoBody(new URL(url)))
+    })
+    const { result, rerender } = renderHook(
+      ({ plan }) => useCorridorHeatmap(plan),
+      { initialProps: { plan: planWithGrid([[-111.9, 40.76]]) } },
+    )
+    await waitFor(() => expect(callsTo(fetchMock, OPEN_METEO)).toHaveLength(1))
+
+    rerender({ plan: planWithGrid([[-104.8, 41.14]]) })
+    await waitFor(() => expect(result.current?.status).toBe('ready'))
+    rerender({ plan: planWithGrid([[-105.5, 40.5]]) })
+    await waitFor(() =>
+      expect(result.current).toMatchObject({ points: [{ lon: -105.5 }] }),
+    )
+
+    expect(callsTo(fetchMock, '/api/risk-rules')).toHaveLength(1)
+  })
 })

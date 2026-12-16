@@ -4,7 +4,6 @@ import type { TripPlan } from './api/types'
 import { ForecastBar } from './forecast/ForecastBar'
 import { usePlanClock } from './forecast/usePlanClock'
 import { useCorridorHeatmap } from './heatmap/useCorridorHeatmap'
-import { RiskLegend } from './map/RiskLegend'
 import { RoutePanel } from './panel/RoutePanel'
 import { TripForm } from './trip/TripForm'
 import { useTripPlan } from './trip/useTripPlan'
@@ -72,7 +71,6 @@ function App() {
               clock={clock}
             />
           </Suspense>
-          {current && <RiskLegend />}
         </div>
         {clock && heatmap && <ForecastBar clock={clock} heatmap={heatmap} />}
       </section>

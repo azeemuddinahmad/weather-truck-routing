@@ -23,7 +23,10 @@ export function useCorridorHeatmap(plan: TripPlan | null): HeatmapState | null {
     if (!plan) return
     const controller = new AbortController()
     const { signal } = controller
-    rules.current ??= fetchRiskRules()
+    rules.current ??= fetchRiskRules().catch((error: unknown) => {
+      rules.current = undefined
+      throw error
+    })
     const pending = rules.current
 
     async function load(current: TripPlan): Promise<CorridorHeatmap> {
@@ -36,7 +39,6 @@ export function useCorridorHeatmap(plan: TripPlan | null): HeatmapState | null {
           signal,
         })
       } catch {
-        if (rules.current === pending) rules.current = undefined
         return { status: 'unavailable', reason: 'failed' }
       }
     }

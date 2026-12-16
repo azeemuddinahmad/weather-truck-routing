@@ -96,8 +96,10 @@ input {
 .map-pane {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
   background: #e9ecef;
+  container-type: inline-size; /* the forecast bar and overlays fit the map's width */
 }
 
 .map-pane__map {
@@ -652,7 +654,17 @@ input {
 
 /* ── Map overlays ── */
 .maplibregl-map {
+  isolation: isolate; /* truck pins' z-index stays under the legend and notices */
   font-family: var(--font);
+}
+
+.maplibregl-popup {
+  z-index: 3; /* above the truck pins */
+}
+
+/* Wide maps place the notice and legend in their own corners; narrow ones stack them. */
+.map-overlays {
+  display: contents;
 }
 
 .risk-legend {
@@ -995,7 +1007,7 @@ input {
   color: var(--ink-faint);
 }
 
-@media (max-width: 760px) {
+@container (max-width: 640px) {
   .forecast {
     grid-template-columns: 1fr minmax(132px, auto);
     grid-template-areas:
@@ -1021,10 +1033,22 @@ input {
     display: none;
   }
 
-  /* MapLibre opens its attribution expanded on narrow maps; keep the key clear of it. */
-  .risk-legend {
+  /* MapLibre opens its attribution expanded; keep the notice and key clear of it, up top. */
+  .map-overlays {
+    position: absolute;
     top: 12px;
-    bottom: auto;
+    right: 52px; /* clear of the zoom buttons */
+    left: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .map-overlays > * {
+    position: static;
+    pointer-events: auto;
   }
 }
 

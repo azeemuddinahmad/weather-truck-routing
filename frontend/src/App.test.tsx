@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import type { TripPlan } from './api/types'
@@ -6,6 +6,7 @@ import type { ForecastClock } from './forecast/clock'
 import type { HeatmapState } from './heatmap/useCorridorHeatmap'
 import recordedRules from './test/fixtures/risk-rules.json'
 import { openMeteoBody } from './test/openMeteo'
+import { stubAnimationFrames } from './test/animationFrames'
 import { threeRoutes } from './test/plan'
 
 // The map needs WebGL; this stand-in shows what App hands it and counts its renders.
@@ -55,13 +56,7 @@ function stubApi(plan: Answer) {
   return fetchMock
 }
 
-let frames: FrameRequestCallback[] = []
-
-function runFrame() {
-  const waiting = frames
-  frames = []
-  act(() => waiting.forEach((callback) => callback(performance.now())))
-}
+let runFrame: () => void
 
 function planExample() {
   const examples = screen.getByRole('group', { name: 'Example trips' })
@@ -74,12 +69,7 @@ beforeEach(() => {
   seen.renders = 0
   seen.clock = null
   seen.heatmap = null
-  frames = []
-  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-    frames.push(callback)
-    return frames.length
-  })
-  vi.stubGlobal('cancelAnimationFrame', () => {})
+  ;({ runFrame } = stubAnimationFrames())
 })
 
 afterEach(() => {
@@ -121,12 +111,6 @@ describe('App', () => {
     expect(await screen.findByTestId('map')).toHaveTextContent(
       '3 routes, route 1 selected',
     )
-    const legend = screen.getByRole('list', { name: 'Checkpoint risk' })
-    expect(
-      within(legend)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-    ).toEqual(['Low', 'Moderate', 'High', 'Severe', 'No Travel', 'Unknown'])
     const [, init] = fetchMock.mock.calls.find(
       ([url]) => url === '/api/trips/plan',
     )!

@@ -22,14 +22,35 @@ function pointOf(lon: number, lat: number, levels: RiskLevel[]): HeatmapPoint {
   }
 }
 
+// valueOf reads a number, or a ['*', …] of numbers and ['get', name] lookups in `properties`.
+function valueOf(output: unknown, properties: Record<string, number>): number {
+  if (typeof output === 'number') return output
+  const [op, ...args] = output as [string, ...unknown[]]
+  if (op === 'get') return properties[args[0] as string]
+  if (op === '*') {
+    return args.reduce<number>(
+      (product, arg) => product * valueOf(arg, properties),
+      1,
+    )
+  }
+  throw new Error(`can't read ${op}`)
+}
+
 // interpolateAt reads an ['interpolate', curve, input, x0, y0, x1, y1, …] expression at x.
-function interpolateAt(expression: unknown, x: number): number {
-  const [, curve, , ...stops] = expression as [
+function interpolateAt(
+  expression: unknown,
+  x: number,
+  properties: Record<string, number> = {},
+): number {
+  const [, curve, , ...flat] = expression as [
     string,
     unknown[],
     unknown,
-    ...number[],
+    ...unknown[],
   ]
+  const stops = flat.map((stop, i) =>
+    i % 2 ? valueOf(stop, properties) : (stop as number),
+  )
   const base = curve[0] === 'exponential' ? (curve[1] as number) : 1
   for (let i = 2; i < stops.length; i += 2) {
     const [x0, y0, x1, y1] = stops.slice(i - 2, i + 2)
@@ -58,8 +79,26 @@ describe('heatmapFeatures', () => {
       [-105, 39],
       [-104.5, 39.2],
     ])
-    expect(features.features[0].properties).toEqual({ f0: 0, f1: 3, f2: 5 })
-    expect(features.features[1].properties).toEqual({ f0: 4, f1: 1, f2: 2 })
+    expect(features.features[0].properties).toMatchObject({
+      f0: 0,
+      f1: 3,
+      f2: 5,
+    })
+    expect(features.features[1].properties).toMatchObject({
+      f0: 4,
+      f1: 1,
+      f2: 2,
+    })
+  })
+
+  it("carries each point's Mercator scale, which grows with latitude", () => {
+    const [equator, sixty] = heatmapFeatures([
+      pointOf(-105, 0, ['low']),
+      pointOf(-105, 60, ['low']),
+    ]).features
+
+    expect(equator.properties.mercator).toBeCloseTo(1, 9)
+    expect(sixty.properties.mercator).toBeCloseTo(2, 9)
   })
 })
 
@@ -77,37 +116,44 @@ describe('heatmapWeight', () => {
     })
   })
 
-  it('rises evenly from Low to No Travel and leaves Unknown unshaded', () => {
-    expect(HEATMAP_WEIGHTS).toEqual({
-      low: 0.2,
-      moderate: 0.4,
-      high: 0.6,
-      severe: 0.8,
-      no_travel: 1,
-      unknown: 0,
-    })
+  it('rises in even steps from Low to No Travel at 1, and leaves Unknown unshaded', () => {
+    const scored = RISK_LEVELS.filter((level) => level !== 'unknown').map(
+      (level) => HEATMAP_WEIGHTS[level],
+    )
+    const steps = scored.map((weight, i) => weight - (scored[i - 1] ?? 0))
+
+    expect(steps.every((step) => Math.abs(step - steps[0]) < 1e-9)).toBe(true)
+    expect(scored.at(-1)).toBe(1)
+    expect(HEATMAP_WEIGHTS.unknown).toBe(0)
   })
 })
 
 describe('heatmapRadius', () => {
+  // A point's Mercator scale is 1 / cos(latitude), as heatmapFeatures gives it.
+  const at = (latitude: number) => ({
+    mercator: 1 / Math.cos((latitude * Math.PI) / 180),
+  })
+
   it('spans 1.5 grid spacings at every zoom, so the points blend into one field', () => {
     // At 40° N a Web Mercator pixel at zoom 6 covers 1 / 1.7178 mi (512-px world tiles).
-    const radius = heatmapRadius(20, 40)
+    const radius = heatmapRadius(20)
 
-    expect(interpolateAt(radius, 6)).toBeCloseTo(1.5 * 20 * 1.7178, 1)
-    expect(interpolateAt(radius, 7)).toBeCloseTo(
-      2 * interpolateAt(radius, 6),
+    expect(interpolateAt(radius, 6, at(40))).toBeCloseTo(1.5 * 20 * 1.7178, 1)
+    expect(interpolateAt(radius, 7, at(40))).toBeCloseTo(
+      2 * interpolateAt(radius, 6, at(40)),
       6,
     )
-    expect(interpolateAt(radius, 4.5)).toBeCloseTo(
-      interpolateAt(radius, 6) / 2 ** 1.5,
+    expect(interpolateAt(radius, 4.5, at(40))).toBeCloseTo(
+      interpolateAt(radius, 6, at(40)) / 2 ** 1.5,
       6,
     )
   })
 
-  it('widens with latitude as the Mercator scale grows', () => {
-    expect(interpolateAt(heatmapRadius(20, 60), 6)).toBeCloseTo(
-      interpolateAt(heatmapRadius(20, 0), 6) * 2,
+  it("follows each point's latitude, so a north–south corridor reads evenly", () => {
+    const radius = heatmapRadius(20)
+
+    expect(interpolateAt(radius, 6, at(60))).toBeCloseTo(
+      interpolateAt(radius, 6, at(0)) * 2,
       6,
     )
   })

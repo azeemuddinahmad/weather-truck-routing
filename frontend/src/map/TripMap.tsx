@@ -29,10 +29,12 @@ import {
   FALLBACK_STYLE,
   LAYER,
   routeLayers,
+  SOURCE,
 } from './layers'
 import { CheckpointDetails, RestStopDetails } from './MapPopups'
 import { popupAnchor, routeNeighbours, type PopupAnchor } from './popupAnchor'
 import { describeRestStop } from './restStops'
+import { RiskLegend } from './RiskLegend'
 import { TruckMarkers } from './TruckMarkers'
 
 const CONTINENTAL_US = { longitude: -98.6, latitude: 39.8, zoom: 3.4 }
@@ -45,8 +47,7 @@ const ATTRIBUTION = [
   'Weather <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)',
 ]
 
-// Sources TripMap draws itself; errors from any other come from the street map.
-const OWN_SOURCES = new Set(['routes', 'checkpoints', 'heatmap'])
+const OWN_SOURCES: ReadonlySet<string> = new Set(Object.values(SOURCE))
 const TROUBLE: Record<MapTrouble, string> = {
   basemap:
     "The street map couldn't load. Routes, checkpoints and weather still show; reload the page to try again.",
@@ -76,7 +77,7 @@ interface TripMapProps {
 }
 
 // TripMap draws the plan's routes, heatmap and trucks, the selected route's checkpoints
-// and rest stops, and popups.
+// and rest stops, popups, the risk legend, and any trouble with the map.
 export default function TripMap({
   plan,
   selected,
@@ -131,13 +132,17 @@ export default function TripMap({
       setTrouble('map')
       return
     }
-    const { sourceId } = event as ErrorEvent & { sourceId?: string }
-    if (sourceId ? OWN_SOURCES.has(sourceId) : loaded) {
+    // A lone tile can fail and retry; our own sources, and glyphs once loaded, aren't the street map.
+    const { sourceId, tile } = event as ErrorEvent & {
+      sourceId?: string
+      tile?: unknown
+    }
+    if (tile || (sourceId ? OWN_SOURCES.has(sourceId) : loaded)) {
       console.error(event.error)
       return
     }
-    // Before load, the style itself failed: draw on a plain background instead.
-    if (!loaded) setPlainStyle(true)
+    // With no source named before load, the style itself failed: use a plain background.
+    if (!sourceId) setPlainStyle(true)
     setTrouble('basemap')
   }
 
@@ -178,21 +183,21 @@ export default function TripMap({
           customAttribution={ATTRIBUTION}
         />
 
-        {plan && clock && heatmap?.status === 'ready' && (
+        <Source id={SOURCE.routes} type="geojson" data={lines}>
+          {routeLayers(selected).map((layer) => (
+            <Layer key={layer.id} {...layer} />
+          ))}
+        </Source>
+        <Source id={SOURCE.checkpoints} type="geojson" data={points}>
+          <Layer {...checkpointLayer(selected)} />
+        </Source>
+        {loaded && plan && clock && heatmap?.status === 'ready' && (
           <HeatmapLayer
             heatmap={heatmap}
             grid={plan.corridor_grid}
             clock={clock}
           />
         )}
-        <Source id="routes" type="geojson" data={lines}>
-          {routeLayers(selected).map((layer) => (
-            <Layer key={layer.id} {...layer} />
-          ))}
-        </Source>
-        <Source id="checkpoints" type="geojson" data={points}>
-          <Layer {...checkpointLayer(selected)} />
-        </Source>
 
         {route?.rest_stops.map((stop) => (
           <Marker
@@ -231,11 +236,14 @@ export default function TripMap({
           />
         )}
       </Map>
-      {trouble && (
-        <p role="alert" className="map-notice">
-          {TROUBLE[trouble]}
-        </p>
-      )}
+      <div className="map-overlays">
+        {trouble && (
+          <p role="alert" className="map-notice">
+            {TROUBLE[trouble]}
+          </p>
+        )}
+        {plan && <RiskLegend />}
+      </div>
     </>
   )
 }

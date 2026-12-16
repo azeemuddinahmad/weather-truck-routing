@@ -26,7 +26,14 @@ const SELECTED_ROUTE_COLOR = '#1d4f91' // interstate-shield blue
 const OTHER_ROUTE_COLOR = '#7d8794'
 const CASING_COLOR = '#ffffff'
 
-// LAYER names every layer, bottom to top; the heatmap is inserted below LAYER.otherRoutesHit.
+// SOURCE names the map's own data sources; any other belongs to the street map.
+export const SOURCE = {
+  heatmap: 'heatmap',
+  routes: 'routes',
+  checkpoints: 'checkpoints',
+} as const
+
+// LAYER names TripMap's layers, bottom to top; the heatmap goes under the street map's labels.
 export const LAYER = {
   heatmap: 'corridor-heatmap',
   otherRoutesHit: 'routes-other-hit',
