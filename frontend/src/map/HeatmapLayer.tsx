@@ -3,6 +3,7 @@ import { Layer, Source, useMap } from 'react-map-gl/maplibre'
 import type { ForecastClock } from '../forecast/clock'
 import { frameAt } from '../forecast/timeline'
 import type { CorridorGrid, CorridorHeatmap } from '../heatmap/corridorHeatmap'
+import { padCorridor } from './heatmapPadding'
 import { heatmapFeatures, heatmapLayer, heatmapWeight } from './heatmapStyle'
 import { LAYER, SOURCE } from './layers'
 
@@ -18,7 +19,10 @@ interface HeatmapLayerProps {
 // Its data and layer are built once per heatmap; the slider only swaps the weight expression.
 export function HeatmapLayer({ heatmap, grid, clock }: HeatmapLayerProps) {
   const { current: mapRef } = useMap()
-  const data = useMemo(() => heatmapFeatures(heatmap.points), [heatmap])
+  const data = useMemo(
+    () => heatmapFeatures(padCorridor(heatmap.points, grid.spacing_mi)),
+    [heatmap, grid],
+  )
   // Under the street map's labels, so place names stay legible; else straight under the routes.
   const beforeId = useMemo(() => {
     const map = mapRef?.getMap()

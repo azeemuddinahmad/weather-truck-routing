@@ -8,6 +8,7 @@ import type { HeatmapState } from '../heatmap/useCorridorHeatmap'
 import { RISK_LEVELS } from '../risk/rules'
 import { planOf, restStopAt, routeOf, threeRoutes } from '../test/plan'
 import { checkpointPoints, routeLines, routesBounds } from './geojson'
+import { padCorridor } from './heatmapPadding'
 import { heatmapFeatures, heatmapWeight } from './heatmapStyle'
 import { BASEMAP_STYLE, LAYER } from './layers'
 import TripMap from './TripMap'
@@ -393,8 +394,14 @@ describe('TripMap heatmap', () => {
       />,
     )
 
+    // The grid, padded with a ring so the corridor reads as its level to its edge.
     expect(fake.sources.heatmap).toEqual(
-      heatmapFeatures(heatmap.status === 'ready' ? heatmap.points : []),
+      heatmapFeatures(
+        padCorridor(
+          heatmap.status === 'ready' ? heatmap.points : [],
+          plan.corridor_grid.spacing_mi,
+        ),
+      ),
     )
     const layer = fake.layers[LAYER.heatmap]
     expect(layer).toMatchObject({
