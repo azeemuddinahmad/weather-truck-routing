@@ -1,24 +1,43 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import type { TripPlan } from './api/types'
+import type { ForecastClock } from './forecast/clock'
+import type { HeatmapState } from './heatmap/useCorridorHeatmap'
+import recordedRules from './test/fixtures/risk-rules.json'
+import { openMeteoBody } from './test/openMeteo'
 import { threeRoutes } from './test/plan'
 
-// The map needs WebGL; this stand-in shows what App hands it.
+// The map needs WebGL; this stand-in shows what App hands it and counts its renders.
+const seen = vi.hoisted(() => ({
+  renders: 0,
+  clock: null as ForecastClock | null,
+  heatmap: null as HeatmapState | null,
+}))
+
 vi.mock('./map/TripMap', () => ({
   default: ({
     plan,
     selected,
+    clock,
+    heatmap,
   }: {
     plan: TripPlan | null
     selected: number | null
-  }) => (
-    <div data-testid="map">
-      {plan
-        ? `${plan.routes.length} routes, route ${selected} selected`
-        : 'empty'}
-    </div>
-  ),
+    clock: ForecastClock | null
+    heatmap: HeatmapState | null
+  }) => {
+    seen.renders++
+    seen.clock = clock
+    seen.heatmap = heatmap
+    return (
+      <div data-testid="map">
+        {plan
+          ? `${plan.routes.length} routes, route ${selected} selected`
+          : 'empty'}
+      </div>
+    )
+  },
 }))
 
 type Answer = (url: string, init?: RequestInit) => Promise<Response>
@@ -27,10 +46,21 @@ function stubApi(plan: Answer) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/health') return Response.json({ status: 'ok' })
     if (url === '/api/trips/plan') return plan(url, init)
+    if (url === '/api/risk-rules') return Response.json(recordedRules)
+    if (url.startsWith('https://api.open-meteo.com/'))
+      return Response.json(openMeteoBody(new URL(url)))
     throw new Error(`unexpected request ${url}`)
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
+}
+
+let frames: FrameRequestCallback[] = []
+
+function runFrame() {
+  const waiting = frames
+  frames = []
+  act(() => waiting.forEach((callback) => callback(performance.now())))
 }
 
 function planExample() {
@@ -39,6 +69,18 @@ function planExample() {
     within(examples).getByRole('button', { name: /Salt Lake City.*Cheyenne/ }),
   )
 }
+
+beforeEach(() => {
+  seen.renders = 0
+  seen.clock = null
+  seen.heatmap = null
+  frames = []
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    frames.push(callback)
+    return frames.length
+  })
+  vi.stubGlobal('cancelAnimationFrame', () => {})
+})
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -148,5 +190,67 @@ describe('App', () => {
       'aria-invalid',
       'true',
     )
+  })
+
+  it('loads the corridor heatmap after the routes and keys its shading', async () => {
+    const fetchMock = stubApi(async () => Response.json(threeRoutes()))
+    render(<App />)
+
+    planExample()
+    await screen.findByRole('heading', { name: '3 routes' })
+
+    expect(
+      await screen.findByRole('img', { name: /^Corridor weather/ }),
+    ).toBeInTheDocument()
+    expect(seen.heatmap?.status).toBe('ready')
+    const urls = fetchMock.mock.calls.map(([url]) => url)
+    expect(urls.indexOf('/api/trips/plan')).toBeLessThan(
+      urls.findIndex((url) => url.startsWith('https://api.open-meteo.com/')),
+    )
+  })
+
+  it('moves the map clock with the slider without re-rendering the map', async () => {
+    stubApi(async () => Response.json(threeRoutes()))
+    render(<App />)
+    planExample()
+    await screen.findByRole('img', { name: /^Corridor weather/ })
+    const renders = seen.renders
+    const slider = screen.getByRole('slider', { name: 'Weather and trucks at' })
+
+    for (const minutes of [60, 120, 180, 240]) {
+      fireEvent.input(slider, { target: { value: String(minutes) } })
+      runFrame()
+    }
+
+    expect(seen.clock?.minutes()).toBe(240)
+    expect(slider).toHaveAttribute(
+      'aria-valuetext',
+      'Thu 7:00 PM UTC, 4 h after departure',
+    )
+    expect(seen.renders).toBe(renders)
+  })
+
+  it('starts each new plan at departure', async () => {
+    stubApi(async () => Response.json(threeRoutes()))
+    render(<App />)
+    planExample()
+    await screen.findByRole('heading', { name: '3 routes' })
+    const slider = screen.getByRole<HTMLInputElement>('slider', {
+      name: 'Weather and trucks at',
+    })
+    fireEvent.input(slider, { target: { value: '300' } })
+    runFrame()
+    const first = seen.clock
+
+    planExample()
+    await screen.findByRole('heading', { name: '3 routes' })
+
+    expect(seen.clock).not.toBe(first)
+    expect(seen.clock?.minutes()).toBe(0)
+    expect(
+      screen.getByRole<HTMLInputElement>('slider', {
+        name: 'Weather and trucks at',
+      }).value,
+    ).toBe('0')
   })
 })

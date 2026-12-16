@@ -1,6 +1,6 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './maplibreWorker'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AttributionControl,
   Layer,
@@ -13,15 +13,19 @@ import {
   type MapRef,
 } from 'react-map-gl/maplibre'
 import type { Checkpoint, PlannedRoute, RestStop, TripPlan } from '../api/types'
+import type { ForecastClock } from '../forecast/clock'
+import type { HeatmapState } from '../heatmap/useCorridorHeatmap'
 import {
   checkpointPoints,
   findCheckpoint,
   routeLines,
   routesBounds,
 } from './geojson'
+import { HeatmapLayer } from './HeatmapLayer'
 import { BASEMAP_STYLE, checkpointLayer, LAYER, routeLayers } from './layers'
 import { CheckpointDetails, RestStopDetails } from './MapPopups'
 import { describeRestStop } from './restStops'
+import { TruckMarkers } from './TruckMarkers'
 
 const CONTINENTAL_US = { longitude: -98.6, latitude: 39.8, zoom: 3.4 }
 const FIT_OPTIONS = { padding: 48, duration: 900 }
@@ -47,15 +51,18 @@ interface TripMapProps {
   plan: TripPlan | null
   selected: number | null // the highlighted route's index
   onSelectRoute: (index: number) => void
-  children?: ReactNode // more layers or markers, drawn above the routes unless given a beforeId
+  heatmap?: HeatmapState | null // the plan's corridor heatmap, drawn once ready
+  clock?: ForecastClock | null // the plan's slider time, which the heatmap and trucks follow
 }
 
-// TripMap draws the plan's routes, the selected one's checkpoints and rest stops, and popups.
+// TripMap draws the plan's routes, heatmap and trucks, the selected route's checkpoints
+// and rest stops, and popups.
 export default function TripMap({
   plan,
   selected,
   onSelectRoute,
-  children,
+  heatmap = null,
+  clock = null,
 }: TripMapProps) {
   const mapRef = useRef<MapRef>(null)
   const [loaded, setLoaded] = useState(false)
@@ -115,6 +122,13 @@ export default function TripMap({
         customAttribution={ATTRIBUTION}
       />
 
+      {plan && clock && heatmap?.status === 'ready' && (
+        <HeatmapLayer
+          heatmap={heatmap}
+          grid={plan.corridor_grid}
+          clock={clock}
+        />
+      )}
       <Source id="routes" type="geojson" data={lines}>
         {routeLayers(selected).map((layer) => (
           <Layer key={layer.id} {...layer} />
@@ -149,9 +163,11 @@ export default function TripMap({
         </Marker>
       ))}
 
-      {target && <MapPopup target={target} onClose={() => setPopup(null)} />}
+      {plan && clock && (
+        <TruckMarkers plan={plan} selected={selected} clock={clock} />
+      )}
 
-      {children}
+      {target && <MapPopup target={target} onClose={() => setPopup(null)} />}
     </Map>
   )
 }

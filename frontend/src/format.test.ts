@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   formatClock,
   formatDuration,
+  formatElapsed,
+  formatHour,
   formatMiles,
   formatPounds,
   formatRate,
@@ -45,6 +47,25 @@ describe('formatClock', () => {
     expect(formatClock('2026-12-17T15:00:00Z', { zone: true })).toBe(
       'Thu 3:00 PM UTC',
     )
+  })
+})
+
+describe('formatHour', () => {
+  it('shows a UTC time as a local weekday and hour', () => {
+    expect(formatHour('2026-12-17T15:00:00Z')).toBe('Thu 3 PM')
+    expect(formatHour('2026-12-18T03:00:00Z')).toBe('Fri 3 AM')
+  })
+})
+
+describe('formatElapsed', () => {
+  it.each([
+    [15, '15 min'],
+    [60, '1 h'],
+    [6 * 60, '6 h'],
+    [6 * 60 + 45, '6 h 45 min'],
+    [48 * 60, '48 h'],
+  ])('shows %i min as %s', (minutes, shown) => {
+    expect(formatElapsed(minutes)).toBe(shown)
   })
 })
 

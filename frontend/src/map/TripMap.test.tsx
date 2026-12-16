@@ -1,10 +1,18 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { useEffect, useImperativeHandle, type ReactNode, type Ref } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { TripPlan } from '../api/types'
+import { createForecastClock, type ForecastClock } from '../forecast/clock'
+import type { HeatmapPoint } from '../heatmap/corridorHeatmap'
+import type { HeatmapState } from '../heatmap/useCorridorHeatmap'
+import { RISK_LEVELS } from '../risk/rules'
 import { planOf, restStopAt, routeOf, threeRoutes } from '../test/plan'
 import { checkpointPoints, routeLines, routesBounds } from './geojson'
+import { heatmapFeatures, heatmapWeight } from './heatmapStyle'
 import { LAYER } from './layers'
 import TripMap from './TripMap'
+
+type LonLat = [number, number]
 
 // The real map needs WebGL, so a stand-in records what TripMap gives it.
 const fake = vi.hoisted(() => ({
@@ -12,6 +20,11 @@ const fake = vi.hoisted(() => ({
   sources: {} as Record<string, unknown>,
   layers: {} as Record<string, Record<string, unknown>>,
   fitBounds: vi.fn(),
+  setPaintProperty: vi.fn(),
+  moves: [] as unknown[], // positions given to markers' setLngLat
+  renders: 0, // times the map component rendered
+  autoLoad: true, // whether the map loads as soon as it mounts
+  styleLayers: [] as { id: string; type: string }[], // the basemap's layers
 }))
 
 vi.mock('./maplibreWorker', () => ({}))
@@ -27,10 +40,30 @@ vi.mock('react-map-gl/maplibre', () => ({
     onLoad?: () => void
   }) {
     fake.map = props
-    useImperativeHandle(ref, () => ({ fitBounds: fake.fitBounds }))
-    useEffect(() => onLoad?.(), [onLoad])
+    fake.renders++
+    useImperativeHandle(ref, () => ({
+      fitBounds: fake.fitBounds,
+      // An equirectangular stand-in for the map's projection, 10 px a degree.
+      project: ([lon, lat]: LonLat) => ({
+        x: (lon + 180) * 10,
+        y: (90 - lat) * 10,
+      }),
+      getContainer: () => ({ clientWidth: 800, clientHeight: 600 }),
+    }))
+    useEffect(() => {
+      if (fake.autoLoad) onLoad?.()
+    }, [onLoad])
     return <div data-testid="map">{children}</div>
   },
+  useMap: () => ({
+    current: {
+      getMap: () => ({
+        getLayer: () => ({}),
+        getStyle: () => ({ layers: fake.styleLayers }),
+        setPaintProperty: fake.setPaintProperty,
+      }),
+    },
+  }),
   Source({
     id,
     data,
@@ -47,9 +80,17 @@ vi.mock('react-map-gl/maplibre', () => ({
     fake.layers[props.id] = props
     return null
   },
-  Popup({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  Popup({
+    children,
+    onClose,
+    anchor,
+  }: {
+    children: ReactNode
+    onClose: () => void
+    anchor?: string
+  }) {
     return (
-      <div role="dialog">
+      <div role="dialog" data-anchor={anchor}>
         {children}
         <button onClick={onClose}>Close popup</button>
       </div>
@@ -58,12 +99,17 @@ vi.mock('react-map-gl/maplibre', () => ({
   Marker({
     children,
     onClick,
+    ref,
   }: {
     children: ReactNode
-    onClick: (event: { originalEvent: Event }) => void
+    onClick?: (event: { originalEvent: Event }) => void
+    ref?: Ref<unknown>
   }) {
+    useImperativeHandle(ref, () => ({
+      setLngLat: (lngLat: LonLat) => fake.moves.push(lngLat),
+    }))
     return (
-      <div onClick={(event) => onClick({ originalEvent: event.nativeEvent })}>
+      <div onClick={(event) => onClick?.({ originalEvent: event.nativeEvent })}>
         {children}
       </div>
     )
@@ -80,11 +126,48 @@ function clickMap(layer: string, properties: Record<string, unknown>) {
   act(() => onClick({ features: [{ layer: { id: layer }, properties }] }))
 }
 
+function clockFor(plan: TripPlan): ForecastClock {
+  return createForecastClock(Date.parse(plan.request.departure))
+}
+
+function readyHeatmap(plan: TripPlan): HeatmapState {
+  const points: HeatmapPoint[] = [
+    { lon: -111.5, lat: 40.8, levels: new Uint8Array(49) },
+    {
+      lon: -111.2,
+      lat: 40.8,
+      levels: Uint8Array.from({ length: 49 }, (_, frame) =>
+        RISK_LEVELS.indexOf(frame === 2 ? 'severe' : 'low'),
+      ),
+    },
+  ]
+  return {
+    status: 'ready',
+    firstHour: Date.parse(plan.request.departure),
+    points,
+  }
+}
+
+function truckLabels() {
+  return screen
+    .getAllByRole('img', { name: /truck/ })
+    .map((truck) => truck.getAttribute('aria-label'))
+}
+
 beforeEach(() => {
   fake.map = {}
   fake.sources = {}
   fake.layers = {}
   fake.fitBounds.mockClear()
+  fake.setPaintProperty.mockClear()
+  fake.moves = []
+  fake.renders = 0
+  fake.autoLoad = true
+  fake.styleLayers = []
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 describe('TripMap', () => {
@@ -245,6 +328,173 @@ describe('TripMap', () => {
     expect(attribution).toContain('CC BY 4.0')
     expect(fake.map.mapStyle).toBe(
       'https://tiles.openfreemap.org/styles/positron',
+    )
+  })
+})
+
+describe('TripMap heatmap', () => {
+  it("draws a ready heatmap under the routes at the slider's frame", () => {
+    const plan = threeRoutes()
+    const heatmap = readyHeatmap(plan)
+    const clock = clockFor(plan)
+    act(() => clock.set(150)) // 2.5 h in: the hour ending at departure + 3 h
+    render(
+      <TripMap
+        plan={plan}
+        selected={1}
+        onSelectRoute={vi.fn()}
+        heatmap={heatmap}
+        clock={clock}
+      />,
+    )
+
+    expect(fake.sources.heatmap).toEqual(
+      heatmapFeatures(heatmap.status === 'ready' ? heatmap.points : []),
+    )
+    const layer = fake.layers[LAYER.heatmap]
+    expect(layer).toMatchObject({
+      type: 'heatmap',
+      beforeId: LAYER.otherRoutesHit,
+    })
+    expect((layer.paint as Record<string, unknown>)['heatmap-weight']).toEqual(
+      heatmapWeight(3),
+    )
+  })
+
+  it("slips the heatmap under the street map's labels, so place names stay legible", () => {
+    fake.styleLayers = [
+      { id: 'water', type: 'fill' },
+      { id: 'road', type: 'line' },
+      { id: 'place-label', type: 'symbol' },
+      { id: 'poi-label', type: 'symbol' },
+      { id: LAYER.otherRoutesHit, type: 'line' },
+    ]
+    const plan = threeRoutes()
+    render(
+      <TripMap
+        plan={plan}
+        selected={1}
+        onSelectRoute={vi.fn()}
+        heatmap={readyHeatmap(plan)}
+        clock={clockFor(plan)}
+      />,
+    )
+
+    expect(fake.layers[LAYER.heatmap].beforeId).toBe('place-label')
+  })
+
+  it('leaves the heatmap off while it loads or is unavailable', () => {
+    const plan = threeRoutes()
+    const { rerender } = render(
+      <TripMap
+        plan={plan}
+        selected={1}
+        onSelectRoute={vi.fn()}
+        heatmap={{ status: 'loading' }}
+        clock={clockFor(plan)}
+      />,
+    )
+    rerender(
+      <TripMap
+        plan={plan}
+        selected={1}
+        onSelectRoute={vi.fn()}
+        heatmap={{ status: 'unavailable', reason: 'refused' }}
+        clock={clockFor(plan)}
+      />,
+    )
+
+    expect(fake.sources.heatmap).toBeUndefined()
+    expect(fake.sources.routes).toEqual(routeLines(plan.routes))
+  })
+
+  it('swaps only the weight on the map as the slider moves, without re-rendering', () => {
+    const plan = threeRoutes()
+    const clock = clockFor(plan)
+    render(
+      <TripMap
+        plan={plan}
+        selected={1}
+        onSelectRoute={vi.fn()}
+        heatmap={readyHeatmap(plan)}
+        clock={clock}
+      />,
+    )
+    const renders = fake.renders
+    const data = fake.sources.heatmap
+
+    act(() => clock.set(120))
+    act(() => clock.set(105)) // still the hour ending at departure + 2 h
+
+    expect(fake.setPaintProperty.mock.calls).toEqual([
+      [LAYER.heatmap, 'heatmap-weight', heatmapWeight(2)],
+    ])
+    expect(fake.renders).toBe(renders)
+    expect(fake.sources.heatmap).toBe(data)
+  })
+})
+
+describe('TripMap trucks', () => {
+  it('puts a truck on each route, named by rank, at the origin at departure', () => {
+    const plan = threeRoutes()
+    render(
+      <TripMap
+        plan={plan}
+        selected={1}
+        onSelectRoute={vi.fn()}
+        clock={clockFor(plan)}
+      />,
+    )
+
+    expect(truckLabels()).toEqual([
+      'Route 1 truck at the origin',
+      'Route 2 truck at the origin',
+      'Route 3 truck at the origin',
+    ])
+  })
+
+  it('moves the trucks with the slider without re-rendering the map', () => {
+    const plan = threeRoutes()
+    const clock = clockFor(plan)
+    render(
+      <TripMap
+        plan={plan}
+        selected={1}
+        onSelectRoute={vi.fn()}
+        clock={clock}
+      />,
+    )
+    const renders = fake.renders
+
+    act(() => clock.set(60)) // 50 mi at the fixtures' 50 mph
+
+    expect(truckLabels()).toEqual([
+      'Route 1 truck driving at mile 50',
+      'Route 2 truck driving at mile 50',
+      'Route 3 truck driving at mile 50',
+    ])
+    expect(fake.moves).toHaveLength(3)
+    const [lon, lat] = fake.moves[0] as LonLat
+    expect(lon).toBeCloseTo(-111.9 + 50 / 69, 4) // route 1 starts at -111.9, 40.9
+    expect(lat).toBeCloseTo(40.9, 6)
+    expect(fake.renders).toBe(renders)
+  })
+
+  it("highlights the selected route's truck", () => {
+    const plan = threeRoutes()
+    render(
+      <TripMap
+        plan={plan}
+        selected={2}
+        onSelectRoute={vi.fn()}
+        clock={clockFor(plan)}
+      />,
+    )
+
+    const selected = screen.getByRole('img', { name: /^Route 2 truck/ })
+    expect(selected).toHaveClass('truck-marker--selected')
+    expect(screen.getByRole('img', { name: /^Route 1 truck/ })).not.toHaveClass(
+      'truck-marker--selected',
     )
   })
 })

@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { warmUp } from './api/client'
 import type { TripPlan } from './api/types'
+import { ForecastBar } from './forecast/ForecastBar'
+import { usePlanClock } from './forecast/usePlanClock'
+import { useCorridorHeatmap } from './heatmap/useCorridorHeatmap'
 import { RiskLegend } from './map/RiskLegend'
 import { RoutePanel } from './panel/RoutePanel'
 import { TripForm } from './trip/TripForm'
@@ -10,6 +13,7 @@ import { useTripPlan } from './trip/useTripPlan'
 const TripMap = lazy(() => import('./map/TripMap'))
 
 // App lays out the trip sheet beside the map and keeps the selected route in step.
+// The forecast slider drives the map through the plan's clock, never through App's state.
 function App() {
   const [state, plan] = useTripPlan()
   // A choice holds for the plan it was made on; a new plan starts at its recommendation.
@@ -21,6 +25,8 @@ function App() {
   useEffect(warmUp, [])
 
   const current = state.status === 'ready' ? state.plan : null
+  const heatmap = useCorridorHeatmap(current)
+  const clock = usePlanClock(current)
   const selected =
     current === null
       ? null
@@ -56,10 +62,19 @@ function App() {
         </div>
       </section>
       <section className="map-pane" aria-label="Route map">
-        <Suspense fallback={<div className="map-pane__placeholder" />}>
-          <TripMap plan={current} selected={selected} onSelectRoute={select} />
-        </Suspense>
-        {current && <RiskLegend />}
+        <div className="map-pane__map">
+          <Suspense fallback={<div className="map-pane__placeholder" />}>
+            <TripMap
+              plan={current}
+              selected={selected}
+              onSelectRoute={select}
+              heatmap={heatmap}
+              clock={clock}
+            />
+          </Suspense>
+          {current && <RiskLegend />}
+        </div>
+        {clock && heatmap && <ForecastBar clock={clock} heatmap={heatmap} />}
       </section>
     </main>
   )

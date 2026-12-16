@@ -10,8 +10,9 @@ const SELECTED_ROUTE_COLOR = '#1d4f91' // interstate-shield blue
 const OTHER_ROUTE_COLOR = '#7d8794'
 const CASING_COLOR = '#ffffff'
 
-// LAYER names every layer, bottom to top; a heatmap goes below LAYER.otherRoutesHit.
+// LAYER names every layer, bottom to top; the heatmap is inserted below LAYER.otherRoutesHit.
 export const LAYER = {
+  heatmap: 'corridor-heatmap',
   otherRoutesHit: 'routes-other-hit',
   otherRoutesCasing: 'routes-other-casing',
   otherRoutes: 'routes-other',
