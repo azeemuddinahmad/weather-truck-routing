@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from domain.geo import LatLon
+from providers.open_meteo import Reading, WeatherLookup
 from providers.tomtom import parse_routes
 
 FIXTURES = Path(__file__).resolve().parents[2] / "providers" / "tests" / "fixtures"
@@ -43,3 +44,23 @@ def detour(waypoint, answer):
 
 def _key(point):
     return round(point.lat, 6), round(point.lon, 6)
+
+
+class FakeWeather:
+    """FakeWeather answers each (position, ETA) with `reading_for` and returns fixed notices."""
+
+    def __init__(self, reading_for, notices=()):
+        self.reading_for = reading_for
+        self.notices = tuple(notices)
+        self.calls = []
+
+    def readings(self, points):
+        self.calls.append(list(points))
+        return WeatherLookup(
+            tuple(self.reading_for(point, eta) for point, eta in points), self.notices
+        )
+
+
+def calm(_point, _eta):
+    """calm is weather with no risk anywhere."""
+    return Reading(wind_mph=5, gust_mph=9, rain_in_hr=0, snow_in_hr=0)
