@@ -1,14 +1,14 @@
 import pytest
 
 from api import providers
-from api.tests.conftest import FakeSearch
 from providers.errors import ProviderError, ProviderRefused
 from providers.tomtom import Place
+from trips.tests.fakes import FakeTomTom
 
 
 @pytest.fixture
 def search(monkeypatch):
-    fake = FakeSearch([Place("Chicago, IL", 41.883229, -87.632398)])
+    fake = FakeTomTom(places=[Place("Chicago, IL", 41.883229, -87.632398)])
     monkeypatch.setattr(providers, "tomtom_client", lambda: fake)
     return fake
 
@@ -37,7 +37,7 @@ def test_suggest_needs_2_to_100_characters(client, search, params):
     [(ProviderRefused("busy"), 503), (ProviderError("down"), 502)],
 )
 def test_suggest_reports_provider_trouble(client, monkeypatch, error, status):
-    monkeypatch.setattr(providers, "tomtom_client", lambda: FakeSearch(error))
+    monkeypatch.setattr(providers, "tomtom_client", lambda: FakeTomTom(places=error))
 
     response = client.get("/api/places/suggest", {"q": "Chicag"})
 

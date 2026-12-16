@@ -1,17 +1,8 @@
-from itertools import pairwise
-
 import pytest
 
 from domain.alternatives import detour_waypoints, is_near_duplicate
-from domain.geo import METERS_PER_MILE, LatLon, bearing_deg, distance_mi, offset_point
-from domain.route import Anchor, build_route
-
-
-def line(*coords):
-    """line builds a route through `coords` driven at 60 mph."""
-    miles = sum(distance_mi(a, b) for a, b in pairwise(coords))
-    return build_route(list(coords), [Anchor(len(coords) - 1, miles * METERS_PER_MILE, miles * 60)])
-
+from domain.geo import LatLon, bearing_deg, distance_mi, offset_point
+from domain.tests.routes import line
 
 NORTH = line(LatLon(40, -100), LatLon(41, -100), LatLon(42, -100))  # about 138 mi due north
 
@@ -25,11 +16,9 @@ def test_detour_waypoints_sit_either_side_of_the_route_midpoint():
     straight = distance_mi(LatLon(40, -100), LatLon(42, -100))
 
     for waypoint in (east, west):
-        assert distance_mi(LatLon(middle.lat, middle.lon), waypoint) == pytest.approx(
-            0.1 * straight
-        )
-    assert bearing_deg(LatLon(middle.lat, middle.lon), east) == pytest.approx(90, abs=1)
-    assert bearing_deg(LatLon(middle.lat, middle.lon), west) == pytest.approx(270, abs=1)
+        assert distance_mi(middle.latlon, waypoint) == pytest.approx(0.1 * straight)
+    assert bearing_deg(middle.latlon, east) == pytest.approx(90, abs=1)
+    assert bearing_deg(middle.latlon, west) == pytest.approx(270, abs=1)
 
 
 def test_detour_waypoints_scale_with_the_straight_line_not_the_road_length():
@@ -39,7 +28,7 @@ def test_detour_waypoints_scale_with_the_straight_line_not_the_road_length():
     middle = winding.at_mile(winding.distance_mi / 2)
 
     straight = distance_mi(LatLon(40, -100), LatLon(42, -100))
-    assert distance_mi(LatLon(middle.lat, middle.lon), east) == pytest.approx(0.2 * straight)
+    assert distance_mi(middle.latlon, east) == pytest.approx(0.2 * straight)
 
 
 # ── Near-duplicates ──

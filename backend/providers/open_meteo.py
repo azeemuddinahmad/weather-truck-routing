@@ -93,7 +93,8 @@ class OpenMeteoClient:
         """
         keys = [(snap_to_lattice(point), covering_hour(eta)) for point, eta in points]
         found = self._cached(set(keys))
-        outcomes = self._fetch_missing({key for key in keys if key not in found}, found)
+        fetched, outcomes = self._fetch({key for key in keys if key not in found})
+        found |= fetched
 
         counts = Counter(outcomes[key] for key in keys if key in outcomes)
         notices = tuple(
@@ -103,22 +104,20 @@ class OpenMeteoClient:
         )
         return WeatherLookup(tuple(found.get(key) for key in keys), notices)
 
-    def _fetch_missing(
-        self, missing: set[_Key], found: dict[_Key, Reading]
-    ) -> dict[_Key, _Outcome]:
-        """_fetch_missing adds fetched readings to `found` and returns the keys that failed."""
+    def _fetch(self, missing: set[_Key]) -> tuple[dict[_Key, Reading], dict[_Key, _Outcome]]:
+        fetched: dict[_Key, Reading] = {}
         outcomes: dict[_Key, _Outcome] = {}
         batches = _batches(missing)
         if not batches:
-            return outcomes
+            return fetched, outcomes
         with ThreadPoolExecutor(max_workers=min(MAX_PARALLEL, len(batches))) as pool:
-            for batch, result in zip(batches, pool.map(self._fetch, batches), strict=True):
+            for batch, result in zip(batches, pool.map(self._fetch_batch, batches), strict=True):
                 if isinstance(result, _Outcome):
                     outcomes.update(dict.fromkeys(_needed(batch), result))
                 else:
                     self._store(result)
-                    found.update(result)
-        return outcomes
+                    fetched |= result
+        return fetched, outcomes
 
     def _cached(self, keys: set[_Key]) -> dict[_Key, Reading]:
         by_name = {_cache_name(key): key for key in keys}
@@ -129,7 +128,9 @@ class OpenMeteoClient:
             {_cache_name(key): reading for key, reading in readings.items()}, CACHE_SECONDS
         )
 
-    def _fetch(self, batch: list[tuple[LatLon, list[datetime]]]) -> dict[_Key, Reading] | _Outcome:
+    def _fetch_batch(
+        self, batch: list[tuple[LatLon, list[datetime]]]
+    ) -> dict[_Key, Reading] | _Outcome:
         locations = [location for location, _ in batch]
         hours = [hour for _, needed in batch for hour in needed]
         params = {

@@ -3,7 +3,7 @@
 import math
 
 from domain.geo import LatLon, bearing_deg, distance_mi, offset_point
-from domain.route import Route, RoutePoint
+from domain.route import Route
 
 SAMPLE_MI = 0.5
 # About a mile; with its neighbours a cell catches roads within 1–2 mi, which share their weather.
@@ -16,8 +16,8 @@ def detour_waypoints(route: Route, share: float) -> tuple[LatLon, LatLon]:
 
     The offset runs at right angles to the straight line from start to end.
     """
-    start, end = _latlon(route.points[0]), _latlon(route.points[-1])
-    middle = _latlon(route.at_mile(route.distance_mi / 2))
+    start, end = route.points[0].latlon, route.points[-1].latlon
+    middle = route.at_mile(route.distance_mi / 2).latlon
     heading = bearing_deg(start, end)
     miles = share * distance_mi(start, end)
     return offset_point(middle, heading + 90, miles), offset_point(middle, heading - 90, miles)
@@ -29,8 +29,8 @@ def is_near_duplicate(a: Route, b: Route) -> bool:
 
 
 def _share_near(route: Route, other: Route) -> float:
-    cells = {_cell(point) for point in _samples(other)}
-    samples = [_cell(point) for point in _samples(route)]
+    cells = {_cell(point.latlon) for point in other.every(SAMPLE_MI)}
+    samples = [_cell(point.latlon) for point in route.every(SAMPLE_MI)]
     near = sum(
         any((lat + dlat, lon + dlon) in cells for dlat in (-1, 0, 1) for dlon in (-1, 0, 1))
         for lat, lon in samples
@@ -38,15 +38,5 @@ def _share_near(route: Route, other: Route) -> float:
     return near / len(samples)
 
 
-def _samples(route: Route) -> list[LatLon]:
-    count = math.floor(route.distance_mi / SAMPLE_MI)
-    miles = [i * SAMPLE_MI for i in range(count + 1)] + [route.distance_mi]
-    return [_latlon(route.at_mile(mile)) for mile in miles]
-
-
 def _cell(point: LatLon) -> tuple[int, int]:
     return math.floor(point.lat / CELL_DEG), math.floor(point.lon / CELL_DEG)
-
-
-def _latlon(point: RoutePoint) -> LatLon:
-    return LatLon(point.lat, point.lon)

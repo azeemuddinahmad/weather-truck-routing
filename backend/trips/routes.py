@@ -22,7 +22,9 @@ class RoutingProvider(Protocol):
 
     def truck_routes(
         self, stops: Sequence[LatLon], load_lb: float, departure: datetime, alternatives: int
-    ) -> list[Route]: ...
+    ) -> list[Route]:
+        """truck_routes routes a truck carrying `load_lb` through `stops`, best route first."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +46,7 @@ def find_routes(
 
     Near-duplicates (TomTom's own included) are dropped, and failed detours skipped.
     """
+    detour_failed = False
     routes: list[Route] = []
     direct = routing.truck_routes([origin, destination], load_lb, departure, WANTED_ROUTES - 1)
     _add_distinct(routes, direct)
@@ -58,19 +61,24 @@ def find_routes(
         ]
         with ThreadPoolExecutor(max_workers=len(detours)) as pool:
             for candidates in pool.map(partial(_detour, routing, load_lb, departure), detours):
-                _add_distinct(routes, candidates)
+                detour_failed |= candidates is None
+                _add_distinct(routes, candidates or [])
 
-    notices = () if len(routes) >= WANTED_ROUTES else (_fewer_routes_notice(len(routes)),)
-    return RouteSearch(tuple(routes), notices)
+    if len(routes) >= WANTED_ROUTES:
+        return RouteSearch(tuple(routes), ())
+    return RouteSearch(tuple(routes), (_fewer_routes_notice(len(routes), detour_failed),))
 
 
 def _detour(
     routing: RoutingProvider, load_lb: float, departure: datetime, stops: list[LatLon]
-) -> list[Route]:
+) -> list[Route] | None:
+    """_detour routes through a waypoint: [] if none is drivable, None if TomTom failed."""
     try:
         return routing.truck_routes(stops, load_lb, departure, 0)
-    except ProviderError:
+    except NoRouteFound:
         return []
+    except ProviderError:
+        return None
 
 
 def _add_distinct(routes: list[Route], candidates: Sequence[Route]) -> None:
@@ -81,6 +89,8 @@ def _add_distinct(routes: list[Route], candidates: Sequence[Route]) -> None:
             routes.append(candidate)
 
 
-def _fewer_routes_notice(count: int) -> str:
-    routes = "route" if count == 1 else "routes"
-    return f"Only {count} distinct truck {routes} found between these places."
+def _fewer_routes_notice(count: int, detour_failed: bool) -> str:
+    found = f"Only {count} distinct truck {'route' if count == 1 else 'routes'} found"
+    if detour_failed:
+        return f"{found}: TomTom couldn't route every alternative just now."
+    return f"{found} between these places."

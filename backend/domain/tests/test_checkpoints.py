@@ -3,18 +3,12 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from domain.checkpoints import sample_checkpoints
-from domain.geo import METERS_PER_MILE, LatLon, offset_point
+from domain.geo import offset_point
 from domain.route import Anchor, build_route
 from domain.schedule import HOUR, MINUTE, RestKind, plan_schedule
+from domain.tests.routes import START, east
 
 DEPARTURE = datetime(2026, 12, 16, 8, 0, tzinfo=UTC)
-START = LatLon(40, -100)
-
-
-def east(miles, mph=60):
-    """east is a straight route due east of START, driven at a steady speed."""
-    end = offset_point(START, 90, miles)
-    return build_route([START, end], [Anchor(1, miles * METERS_PER_MILE, miles / mph * HOUR)])
 
 
 def sample(route, interval):
@@ -60,14 +54,12 @@ def test_destination_a_hair_past_an_interval_is_not_a_separate_checkpoint():
     assert checkpoints[-1].mile == pytest.approx(50)
 
 
-def test_checkpoints_carry_position_driving_time_and_eta():
+def test_checkpoints_carry_position_and_eta():
     route = east(60)
 
     checkpoints = sample(route, 25)
 
-    middle = route.at_mile(25)
-    assert (checkpoints[1].lat, checkpoints[1].lon) == (middle.lat, middle.lon)
-    assert checkpoints[1].driving_s == pytest.approx(25 * MINUTE)
+    assert checkpoints[1].latlon == route.at_mile(25).latlon
     assert [checkpoint.eta for checkpoint in checkpoints] == [at(0), at(25), at(50), at(60)]
 
 
@@ -76,7 +68,7 @@ def test_eta_follows_speed_changes_along_the_route():
     middle = offset_point(START, 90, 30)
     route = build_route(
         [START, middle, end],
-        [Anchor(1, 30 * METERS_PER_MILE, 1 * HOUR), Anchor(2, 60 * METERS_PER_MILE, 90 * MINUTE)],
+        [Anchor(1, 30, 1 * HOUR), Anchor(2, 60, 90 * MINUTE)],
     )
 
     checkpoints = sample(route, 25)

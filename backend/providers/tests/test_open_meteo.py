@@ -14,11 +14,10 @@ from providers.open_meteo import (
     covering_hour,
     snap_to_lattice,
 )
-from providers.tests.conftest import load_fixture
+from providers.tests.conftest import COLORADO_SPRINGS, DENVER, load_fixture
 
 # The fixture's hours: 2026-12-17 00:00 to 05:00 UTC, for two Colorado lattice points.
 DAY = datetime(2026, 12, 17, tzinfo=UTC)
-DENVER, COLORADO_SPRINGS = LatLon(39.7392, -104.9903), LatLon(38.8339, -104.8214)
 TWO_POINTS = load_fixture("open_meteo_two_points.json")
 
 

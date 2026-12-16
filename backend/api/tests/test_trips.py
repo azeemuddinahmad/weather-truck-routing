@@ -5,7 +5,8 @@ import pytest
 from api import providers
 from providers.errors import NoRouteFound, ProviderError, ProviderRefused
 from providers.open_meteo import Reading
-from trips.tests.fakes import COLORADO_SPRINGS, DENVER, TOMTOM, FakeRouting, FakeWeather
+from providers.tests.conftest import COLORADO_SPRINGS, DENVER
+from trips.tests.fakes import TOMTOM, FakeTomTom, FakeWeather
 
 
 def departure(hours=2):
@@ -133,7 +134,7 @@ def test_plan_sends_the_request_to_the_router(client, routing, weather):
 
 
 def test_plan_with_fewer_routes_says_so(client, monkeypatch, weather):
-    monkeypatch.setattr(providers, "tomtom_client", lambda: FakeRouting([TOMTOM[0]]))
+    monkeypatch.setattr(providers, "tomtom_client", lambda: FakeTomTom([TOMTOM[0]]))
 
     body = plan(client, trip()).json()
 
@@ -205,7 +206,7 @@ def test_malformed_json_is_rejected(client):
     [(NoRouteFound("none"), 422), (ProviderRefused("busy"), 503), (ProviderError("down"), 502)],
 )
 def test_routing_trouble_is_reported(client, monkeypatch, weather, error, status):
-    monkeypatch.setattr(providers, "tomtom_client", lambda: FakeRouting(error))
+    monkeypatch.setattr(providers, "tomtom_client", lambda: FakeTomTom(error))
 
     response = plan(client, trip())
 

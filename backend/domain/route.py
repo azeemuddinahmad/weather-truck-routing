@@ -1,11 +1,12 @@
 """A route's polyline with cumulative miles and driving time at every point."""
 
+import math
 from bisect import bisect_left
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import accumulate, pairwise
 
-from domain.geo import METERS_PER_MILE, LatLon, distance_mi
+from domain.geo import LatLon, distance_mi
 from domain.schedule import ProfilePoint
 
 
@@ -14,7 +15,7 @@ class Anchor:
     """Anchor pins a polyline point's distance and driving time, e.g. from an instruction."""
 
     index: int  # into the polyline
-    meters: float  # from the route's start
+    mile: float  # from the route's start
     seconds: float  # driving time from the route's start
 
 
@@ -26,6 +27,15 @@ class RoutePoint:
     lon: float
     mile: float
     driving_s: float
+
+    @property
+    def latlon(self) -> LatLon:
+        """latlon is the point's position."""
+        return LatLon(self.lat, self.lon)
+
+
+# Keeps float noise in a route's length from adding a sample a hair from the last interval.
+_SAME_MILE = 1e-6
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +71,14 @@ class Route:
             driving_s=before.driving_s + (after.driving_s - before.driving_s) * share,
         )
 
+    def every(self, interval_mi: float) -> list[RoutePoint]:
+        """every samples the route every `interval_mi` from the start, plus the end once."""
+        if interval_mi <= 0:
+            raise ValueError(f"interval {interval_mi} must be positive")
+        count = math.ceil((self.distance_mi - _SAME_MILE) / interval_mi)
+        miles = [i * interval_mi for i in range(count)] + [self.distance_mi]
+        return [self.at_mile(mile) for mile in miles]
+
     def profile(self) -> list[ProfilePoint]:
         """profile is the route as the driving schedule reads it."""
         return [ProfilePoint(point.driving_s, point.mile) for point in self.points]
@@ -92,7 +110,7 @@ def _monotonic(anchors: Sequence[Anchor]) -> list[Anchor]:
         last = kept[-1]
         if (
             anchor.index > last.index
-            and anchor.meters >= last.meters
+            and anchor.mile >= last.mile
             and anchor.seconds >= last.seconds
         ):
             kept.append(anchor)
@@ -104,10 +122,9 @@ def _point(
 ) -> RoutePoint:
     span = lengths[end.index] - lengths[start.index]
     share = (lengths[i] - lengths[start.index]) / span if span else 1.0
-    meters = start.meters + (end.meters - start.meters) * share
     return RoutePoint(
         lat=coord.lat,
         lon=coord.lon,
-        mile=meters / METERS_PER_MILE,
+        mile=start.mile + (end.mile - start.mile) * share,
         driving_s=start.seconds + (end.seconds - start.seconds) * share,
     )

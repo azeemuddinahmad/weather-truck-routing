@@ -1,14 +1,17 @@
-from datetime import UTC, datetime
-
 import pytest
 
 from domain.alternatives import detour_waypoints
 from providers.errors import NoRouteFound, ProviderError, ProviderRefused
+from providers.tests.conftest import COLORADO_SPRINGS, DENVER
 from trips.routes import DETOUR_SHARES, find_routes
-from trips.tests.fakes import COLORADO_SPRINGS, DENVER, TOMTOM, VIA, FakeRouting, detour
-
-DEPARTURE = datetime(2026, 12, 17, 15, 0, tzinfo=UTC)
-DISTINCT = [TOMTOM[0], TOMTOM[2], VIA]
+from trips.tests.fakes import (
+    DEPARTURE,
+    DISTINCT,
+    TOMTOM,
+    VIA,
+    FakeTomTom,
+    detour,
+)
 
 
 def search(routing):
@@ -20,7 +23,7 @@ def waypoints(route, round_index=0):
 
 
 def test_three_distinct_routes_need_no_detours():
-    routing = FakeRouting(DISTINCT)
+    routing = FakeTomTom(DISTINCT)
 
     result = search(routing)
 
@@ -31,7 +34,7 @@ def test_three_distinct_routes_need_no_detours():
 
 def test_two_routes_get_a_third_through_a_detour_waypoint():
     first, second = waypoints(TOMTOM[0])
-    routing = FakeRouting([TOMTOM[0], TOMTOM[2]], dict([detour(first, [VIA]), detour(second, [])]))
+    routing = FakeTomTom([TOMTOM[0], TOMTOM[2]], dict([detour(first, [VIA]), detour(second, [])]))
 
     result = search(routing)
 
@@ -45,7 +48,7 @@ def test_two_routes_get_a_third_through_a_detour_waypoint():
 
 def test_one_route_gets_two_more_through_both_detour_waypoints():
     first, second = waypoints(TOMTOM[0])
-    routing = FakeRouting([TOMTOM[0]], dict([detour(first, [TOMTOM[2]]), detour(second, [VIA])]))
+    routing = FakeTomTom([TOMTOM[0]], dict([detour(first, [TOMTOM[2]]), detour(second, [VIA])]))
 
     result = search(routing)
 
@@ -55,7 +58,7 @@ def test_one_route_gets_two_more_through_both_detour_waypoints():
 
 def test_near_duplicate_routes_from_tomtom_are_dropped_and_replaced():
     first, second = waypoints(TOMTOM[0])
-    routing = FakeRouting(TOMTOM, dict([detour(first, [VIA]), detour(second, [])]))
+    routing = FakeTomTom(TOMTOM, dict([detour(first, [VIA]), detour(second, [])]))
 
     result = search(routing)
 
@@ -65,7 +68,7 @@ def test_near_duplicate_routes_from_tomtom_are_dropped_and_replaced():
 def test_near_duplicate_detours_are_dropped_and_wider_detours_tried():
     first, second = waypoints(TOMTOM[0])
     third, fourth = waypoints(TOMTOM[0], round_index=1)
-    routing = FakeRouting(
+    routing = FakeTomTom(
         [TOMTOM[0]],
         dict(
             [
@@ -83,7 +86,7 @@ def test_near_duplicate_detours_are_dropped_and_wider_detours_tried():
 
 
 def test_when_three_distinct_routes_cant_be_found_it_returns_what_exists_with_a_notice():
-    routing = FakeRouting([TOMTOM[0], TOMTOM[1]])
+    routing = FakeTomTom([TOMTOM[0], TOMTOM[1]])
 
     result = search(routing)
 
@@ -93,7 +96,7 @@ def test_when_three_distinct_routes_cant_be_found_it_returns_what_exists_with_a_
 
 
 def test_notice_counts_two_routes_in_the_plural():
-    result = search(FakeRouting([TOMTOM[0], TOMTOM[2]]))
+    result = search(FakeTomTom([TOMTOM[0], TOMTOM[2]]))
 
     assert result.notices == ("Only 2 distinct truck routes found between these places.",)
 
@@ -103,7 +106,7 @@ def test_notice_counts_two_routes_in_the_plural():
 )
 def test_failed_detours_are_skipped(error):
     first, second = waypoints(TOMTOM[0])
-    routing = FakeRouting(
+    routing = FakeTomTom(
         [TOMTOM[0], TOMTOM[2]], dict([detour(first, error), detour(second, [VIA])])
     )
 
@@ -112,11 +115,28 @@ def test_failed_detours_are_skipped(error):
     assert result.routes == (TOMTOM[0], TOMTOM[2], VIA)
 
 
+def test_failed_detours_say_more_routes_could_not_be_checked():
+    first, second = waypoints(TOMTOM[0])
+    third, fourth = waypoints(TOMTOM[0], round_index=1)
+    refused = ProviderRefused("quota")
+    routing = FakeTomTom(
+        [TOMTOM[0]],
+        dict(detour(point, refused) for point in (first, second, third, fourth)),
+    )
+
+    result = search(routing)
+
+    assert result.routes == (TOMTOM[0],)
+    assert result.notices == (
+        "Only 1 distinct truck route found: TomTom couldn't route every alternative just now.",
+    )
+
+
 def test_failure_of_the_direct_request_propagates():
     with pytest.raises(NoRouteFound):
-        search(FakeRouting(NoRouteFound("none")))
+        search(FakeTomTom(NoRouteFound("none")))
 
 
 def test_an_empty_answer_is_no_route():
     with pytest.raises(NoRouteFound):
-        search(FakeRouting([]))
+        search(FakeTomTom([]))

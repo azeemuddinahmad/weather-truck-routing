@@ -5,13 +5,13 @@ TomTom's terms (clause 11.4) allow no shared server cache of its results, so not
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import quote
 
 import httpx
 
-from domain.geo import LatLon
+from domain.geo import METERS_PER_MILE, LatLon
 from domain.route import Anchor, Route, build_route
 from providers.errors import NoRouteFound, ProviderError, ProviderRefused
 
@@ -19,6 +19,7 @@ TOMTOM_URL = "https://api.tomtom.com"
 KG_PER_LB = 0.45359237
 SUGGEST_TIMEOUT_S = 5
 ROUTE_TIMEOUT_S = 25
+NOW_MARGIN = timedelta(minutes=1)
 # Route errors that mean the places can't be joined, not that the request was wrong.
 _NO_ROUTE_CODES = {"NO_ROUTE_FOUND", "MAP_MATCHING_FAILURE"}
 
@@ -121,17 +122,27 @@ def _parse_route(raw: dict[str, Any]) -> Route:
     ]
     summary = raw["summary"]
     # The summary comes first so its totals win over an arrival instruction at the same point.
-    anchors = [Anchor(len(coords) - 1, summary["lengthInMeters"], summary["travelTimeInSeconds"])]
+    anchors = [
+        Anchor(
+            len(coords) - 1,
+            summary["lengthInMeters"] / METERS_PER_MILE,
+            summary["travelTimeInSeconds"],
+        )
+    ]
     anchors += [
-        Anchor(item["pointIndex"], item["routeOffsetInMeters"], item["travelTimeInSeconds"])
+        Anchor(
+            item["pointIndex"],
+            item["routeOffsetInMeters"] / METERS_PER_MILE,
+            item["travelTimeInSeconds"],
+        )
         for item in raw.get("guidance", {}).get("instructions", [])
     ]
     return build_route(coords, anchors)
 
 
 def _depart_at(departure: datetime) -> str:
-    # TomTom rejects departure times in the past, so a trip leaving now asks for "now".
-    if departure <= datetime.now(UTC):
+    # TomTom rejects past departures; a time a moment ahead could be past when TomTom reads it.
+    if departure <= datetime.now(UTC) + NOW_MARGIN:
         return "now"
     return departure.astimezone(UTC).isoformat(timespec="seconds")
 

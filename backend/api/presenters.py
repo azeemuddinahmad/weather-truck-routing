@@ -4,7 +4,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Any
 
-from domain.geo import LatLon, simplify
+from domain.geo import simplify
 from domain.risk import RISK_RULES, RISK_SCORES, RiskLevel
 from domain.route import Route
 from trips.planner import PlannedCheckpoint, PlannedRoute, TripPlan
@@ -13,7 +13,6 @@ MILE_DIGITS = 2
 COORD_DIGITS = 5  # about a metre
 # About 30 m: invisible at route zoom, and a long-haul route drops from ~15k points to ~1k.
 GEOMETRY_TOLERANCE_MI = 0.02
-SCORED_LEVELS = tuple(RISK_SCORES)  # Low to No Travel
 
 
 def risk_rules_json() -> dict[str, Any]:
@@ -73,7 +72,7 @@ def _route(index: int, planned: PlannedRoute) -> dict[str, Any]:
         ],
         "score": {
             "miles_by_level": {
-                level.value: _miles(score.miles_by_level[level]) for level in SCORED_LEVELS
+                level.value: _miles(miles) for level, miles in score.miles_by_level.items()
             },
             "unknown_miles": _miles(score.unknown_miles),
             "average_risk": None if score.average_risk is None else round(score.average_risk, 2),
@@ -83,7 +82,7 @@ def _route(index: int, planned: PlannedRoute) -> dict[str, Any]:
 
 def _geometry(route: Route) -> list[list[float]]:
     points = route.points
-    kept = simplify([LatLon(point.lat, point.lon) for point in points], GEOMETRY_TOLERANCE_MI)
+    kept = simplify([point.latlon for point in points], GEOMETRY_TOLERANCE_MI)
     return [[_coord(points[i].lon), _coord(points[i].lat)] for i in kept]
 
 

@@ -4,7 +4,11 @@ from pathlib import Path
 import httpx
 import pytest
 
+from domain.geo import LatLon
+
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
+# The recorded fixtures' places.
+DENVER, COLORADO_SPRINGS = LatLon(39.7392, -104.9903), LatLon(38.8339, -104.8214)
 
 
 def load_fixture(name):

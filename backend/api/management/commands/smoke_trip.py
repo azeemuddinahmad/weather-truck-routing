@@ -10,6 +10,9 @@ from django.core.management.base import BaseCommand, CommandError
 from django.test import Client
 from django.utils import timezone
 
+from domain.schedule import HOUR
+from trips.routes import WANTED_ROUTES
+
 ORIGIN = {"lat": 41.8781, "lon": -87.6298, "label": "Chicago, IL"}
 DESTINATION = {"lat": 39.7392, "lon": -104.9903, "label": "Denver, CO"}
 LOAD_LB = 42_000
@@ -22,6 +25,7 @@ class Command(BaseCommand):
     help = "Plan a live Chicago, IL → Denver, CO trip and check routes, checkpoints and rests."
 
     def handle(self, *args: Any, **options: Any) -> None:
+        """handle checks a suggestion, plans the trip, prints a report and fails on any gap."""
         if not settings.TOMTOM_API_KEY:
             raise CommandError("TOMTOM_API_KEY is not set; add it to the repo-root .env")
         client = Client(SERVER_NAME="localhost")
@@ -56,7 +60,7 @@ class Command(BaseCommand):
             }
             self.stdout.write(
                 f"Route {route['index'] + 1}: {route['distance_mi']} mi, "
-                f"driving {route['driving_s'] / 3600:.1f} h, trip {route['trip_s'] / 3600:.1f} h, "
+                f"driving {route['driving_s'] / HOUR:.1f} h, trip {route['trip_s'] / HOUR:.1f} h, "
                 f"{len(route['checkpoints'])} checkpoints, {len(route['rest_stops'])} rest stops, "
                 f"{len(route['geometry'])} points, miles by level {levels}, "
                 f"unknown {route['score']['unknown_miles']} mi"
@@ -74,7 +78,8 @@ class Command(BaseCommand):
 def problems(plan: dict[str, Any]) -> list[str]:
     """problems lists how a plan falls short of 3 routes with checkpoints, rests and a pick."""
     routes = plan["routes"]
-    found = [] if len(routes) == 3 else [f"expected 3 routes, got {len(routes)}"]
+    wanted = WANTED_ROUTES
+    found = [] if len(routes) == wanted else [f"expected {wanted} routes, got {len(routes)}"]
     for number, route in enumerate(routes, start=1):
         if len(route["checkpoints"]) < 2:
             found.append(f"route {number} has fewer than 2 checkpoints")

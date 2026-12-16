@@ -1,25 +1,21 @@
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 import pytest
 
-from domain.geo import METERS_PER_MILE, LatLon, offset_point
 from domain.risk import RiskLevel
-from domain.route import Anchor, build_route
-from domain.schedule import HOUR, RestKind
+from domain.schedule import RestKind
+from domain.tests.routes import east
 from providers.open_meteo import Reading
+from providers.tests.conftest import COLORADO_SPRINGS, DENVER
 from trips.planner import TripRequest, plan_trip
 from trips.tests.fakes import (
-    COLORADO_SPRINGS,
-    DENVER,
+    DEPARTURE,
+    DISTINCT,
     TOMTOM,
-    VIA,
-    FakeRouting,
+    FakeTomTom,
     FakeWeather,
     calm,
 )
-
-DEPARTURE = datetime(2026, 12, 17, 15, 0, tzinfo=UTC)
-DISTINCT = [TOMTOM[0], TOMTOM[2], VIA]
 
 
 def request(load_lb=42_000, interval_mi=10):
@@ -31,7 +27,7 @@ def windy(mph):
 
 
 def test_every_route_gets_checkpoints_at_the_interval_with_etas():
-    plan = plan_trip(request(interval_mi=10), FakeRouting(DISTINCT), FakeWeather(calm))
+    plan = plan_trip(request(interval_mi=10), FakeTomTom(DISTINCT), FakeWeather(calm))
 
     assert [planned.route for planned in plan.routes] == DISTINCT
     for planned in plan.routes:
@@ -45,18 +41,18 @@ def test_every_route_gets_checkpoints_at_the_interval_with_etas():
 def test_one_weather_lookup_covers_every_checkpoint_of_every_route():
     weather = FakeWeather(calm)
 
-    plan = plan_trip(request(), FakeRouting(DISTINCT), weather)
+    plan = plan_trip(request(), FakeTomTom(DISTINCT), weather)
 
     asked = weather.calls[0]
     assert len(weather.calls) == 1
     assert len(asked) == sum(len(planned.checkpoints) for planned in plan.routes)
     first = plan.routes[0].checkpoints[1].checkpoint
-    assert asked[1] == (LatLon(first.lat, first.lon), first.eta)
+    assert asked[1] == (first.latlon, first.eta)
 
 
 def test_checkpoints_are_classified_with_the_load():
-    heavy = plan_trip(request(load_lb=42_000), FakeRouting(DISTINCT), FakeWeather(windy(38)))
-    light = plan_trip(request(load_lb=30_000), FakeRouting(DISTINCT), FakeWeather(windy(38)))
+    heavy = plan_trip(request(load_lb=42_000), FakeTomTom(DISTINCT), FakeWeather(windy(38)))
+    light = plan_trip(request(load_lb=30_000), FakeTomTom(DISTINCT), FakeWeather(windy(38)))
 
     heavy_risk = heavy.routes[0].checkpoints[0].risk
     assert heavy_risk.level == RiskLevel.SEVERE
@@ -68,7 +64,7 @@ def test_checkpoints_are_classified_with_the_load():
 def test_missing_weather_is_unknown_and_its_notices_are_kept():
     weather = FakeWeather(lambda _point, _eta: None, notices=["The weather service is down."])
 
-    plan = plan_trip(request(), FakeRouting(DISTINCT), weather)
+    plan = plan_trip(request(), FakeTomTom(DISTINCT), weather)
 
     assert {c.risk.level for planned in plan.routes for c in planned.checkpoints} == {
         RiskLevel.UNKNOWN
@@ -80,7 +76,7 @@ def test_missing_weather_is_unknown_and_its_notices_are_kept():
 def test_route_search_notices_come_before_weather_notices():
     weather = FakeWeather(calm, notices=["weather notice"])
 
-    plan = plan_trip(request(), FakeRouting([TOMTOM[0]]), weather)
+    plan = plan_trip(request(), FakeTomTom([TOMTOM[0]]), weather)
 
     assert plan.notices == (
         "Only 1 distinct truck route found between these places.",
@@ -89,7 +85,7 @@ def test_route_search_notices_come_before_weather_notices():
 
 
 def test_segments_and_score_come_from_the_checkpoints_and_schedule():
-    plan = plan_trip(request(), FakeRouting(DISTINCT), FakeWeather(windy(30)))
+    plan = plan_trip(request(), FakeTomTom(DISTINCT), FakeWeather(windy(30)))
 
     planned = plan.routes[0]
     assert planned.segments[0].start_mile == 0
@@ -105,7 +101,7 @@ def test_the_recommendation_avoids_the_windy_route():
     def east_is_windy(point, eta):
         return windy(40)(point, eta) if point.lon > -104.7 else calm(point, eta)
 
-    plan = plan_trip(request(load_lb=0), FakeRouting(DISTINCT), FakeWeather(east_is_windy))
+    plan = plan_trip(request(load_lb=0), FakeTomTom(DISTINCT), FakeWeather(east_is_windy))
 
     assert plan.ranking.order[-1] == 2
     assert plan.ranking.recommended == 0
@@ -113,11 +109,9 @@ def test_the_recommendation_avoids_the_windy_route():
 
 
 def test_rest_stops_are_placed_on_the_route():
-    start = LatLon(40, -100)
-    end = offset_point(start, 90, 600)
-    long_route = build_route([start, end], [Anchor(1, 600 * METERS_PER_MILE, 10 * HOUR)])
+    long_route = east(600)  # 10 h of driving: one break after 8 h
 
-    plan = plan_trip(request(interval_mi=50), FakeRouting([long_route]), FakeWeather(calm))
+    plan = plan_trip(request(interval_mi=50), FakeTomTom([long_route]), FakeWeather(calm))
 
     (rest,) = plan.routes[0].rest_stops
     assert rest.stop.kind == RestKind.BREAK

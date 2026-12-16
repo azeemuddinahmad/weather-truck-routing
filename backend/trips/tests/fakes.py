@@ -1,33 +1,36 @@
 """Fake providers for trip planning tests, built on recorded fixtures."""
 
-import json
-from pathlib import Path
+from datetime import UTC, datetime
 
-from domain.geo import LatLon
 from providers.open_meteo import Reading, WeatherLookup
+from providers.tests.conftest import load_fixture
 from providers.tomtom import parse_routes
 
-FIXTURES = Path(__file__).resolve().parents[2] / "providers" / "tests" / "fixtures"
-DENVER, COLORADO_SPRINGS = LatLon(39.7392, -104.9903), LatLon(38.8339, -104.8214)
-
-
-def fixture_routes(name):
-    """fixture_routes parses a recorded TomTom route response."""
-    return parse_routes(json.loads((FIXTURES / name).read_text(encoding="utf-8")))
-
-
 # Real routes: 0 and 1 run within a mile of each other; 2 and the waypoint route are distinct.
-TOMTOM = fixture_routes("tomtom_routes_denver_colorado_springs.json")
-VIA = fixture_routes("tomtom_route_via_waypoint.json")[0]
+TOMTOM = parse_routes(load_fixture("tomtom_routes_denver_colorado_springs.json"))
+VIA = parse_routes(load_fixture("tomtom_route_via_waypoint.json"))[0]
+DISTINCT = [TOMTOM[0], TOMTOM[2], VIA]
+DEPARTURE = datetime(2026, 12, 17, 15, 0, tzinfo=UTC)
 
 
-class FakeRouting:
-    """FakeRouting answers direct requests with `direct` and waypoint requests from `detours`."""
+class FakeTomTom:
+    """FakeTomTom routes with `direct` or, through a waypoint, `detours`, and suggests `places`.
 
-    def __init__(self, direct, detours=None):
+    An Exception as an answer is raised instead.
+    """
+
+    def __init__(self, direct=(), detours=None, places=()):
         self.direct = direct
         self.detours = detours or {}
+        self.places = places
         self.calls = []
+        self.queries = []
+
+    def suggest(self, query):
+        self.queries.append(query)
+        if isinstance(self.places, Exception):
+            raise self.places
+        return list(self.places)
 
     def truck_routes(self, stops, load_lb, departure, alternatives):
         self.calls.append((tuple(stops), load_lb, departure, alternatives))
@@ -38,7 +41,7 @@ class FakeRouting:
 
 
 def detour(waypoint, answer):
-    """detour maps a waypoint to FakeRouting's answer for routes through it."""
+    """detour maps a waypoint to FakeTomTom's answer for routes through it."""
     return _key(waypoint), answer
 
 

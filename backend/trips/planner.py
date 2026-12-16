@@ -19,7 +19,9 @@ from trips.routes import RoutingProvider, find_routes
 class WeatherProvider(Protocol):
     """WeatherProvider forecasts each (position, ETA), with notices for what it couldn't."""
 
-    def readings(self, points: Sequence[tuple[LatLon, datetime]]) -> WeatherLookup: ...
+    def readings(self, points: Sequence[tuple[LatLon, datetime]]) -> WeatherLookup:
+        """readings forecasts each (position, ETA), with None where it couldn't."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,7 +89,7 @@ def plan_trip(request: TripRequest, routing: RoutingProvider, weather: WeatherPr
 
     lookup = weather.readings(
         [
-            (LatLon(checkpoint.lat, checkpoint.lon), checkpoint.eta)
+            (checkpoint.latlon, checkpoint.eta)
             for _, _, checkpoints in drafts
             for checkpoint in checkpoints
         ]

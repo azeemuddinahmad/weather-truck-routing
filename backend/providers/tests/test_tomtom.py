@@ -5,11 +5,10 @@ import pytest
 
 from domain.geo import METERS_PER_MILE, LatLon
 from providers.errors import NoRouteFound, ProviderError, ProviderRefused
-from providers.tests.conftest import load_fixture
+from providers.tests.conftest import COLORADO_SPRINGS, DENVER, load_fixture
 from providers.tomtom import Place, TomTomClient, parse_places, parse_routes
 
 KEY = "test-key-123"
-DENVER, COLORADO_SPRINGS = LatLon(39.7392, -104.9903), LatLon(38.8339, -104.8214)
 ROUTES = load_fixture("tomtom_routes_denver_colorado_springs.json")
 VIA = load_fixture("tomtom_route_via_waypoint.json")
 
@@ -165,6 +164,17 @@ def test_truck_routes_routes_through_waypoints_in_order(recorder):
     request = recorder.requests[0]
     assert ":39.280000,-104.500000:" in request.url.path
     assert request.url.params["maxAlternatives"] == "0"
+
+
+def test_truck_routes_departing_within_a_minute_asks_for_now(recorder):
+    # A time a moment ahead could be past by the time TomTom reads it.
+    recorder.reply(json_body=ROUTES)
+
+    TomTomClient(KEY, recorder.client()).truck_routes(
+        [DENVER, COLORADO_SPRINGS], load_lb=0, departure=future(hours=0.01), alternatives=2
+    )
+
+    assert recorder.requests[0].url.params["departAt"] == "now"
 
 
 def test_truck_routes_departing_now_or_earlier_asks_for_now(recorder):

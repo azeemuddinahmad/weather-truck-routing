@@ -40,6 +40,7 @@ class TripPlanSerializer(serializers.Serializer):
     interval_mi = serializers.ChoiceField(choices=INTERVALS_MI)
 
     def validate_departure(self, departure):
+        """validate_departure keeps departure between now (less a grace) and 7 days ahead."""
         now = timezone.now()
         if departure < now - DEPARTURE_GRACE:
             raise serializers.ValidationError("Departure can't be in the past.")
@@ -48,6 +49,7 @@ class TripPlanSerializer(serializers.Serializer):
         return departure
 
     def validate(self, attrs):
+        """validate rejects a destination at the origin."""
         if distance_mi(_latlon(attrs["origin"]), _latlon(attrs["destination"])) < MIN_TRIP_MI:
             raise serializers.ValidationError(
                 {"destination": "Destination must differ from the origin."}

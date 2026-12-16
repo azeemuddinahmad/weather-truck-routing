@@ -5,33 +5,24 @@ from django.core.management import CommandError, call_command
 
 from api import providers
 from api.management.commands.smoke_trip import problems
-from api.tests.conftest import FakeSearch
-from domain.geo import METERS_PER_MILE, LatLon, offset_point
-from domain.route import Anchor, build_route
-from domain.schedule import HOUR
+from domain.geo import LatLon, offset_point
+from domain.tests.routes import START, east
 from providers.tomtom import Place
-from trips.tests.fakes import FakeRouting, FakeWeather, calm
+from trips.tests.fakes import FakeTomTom, FakeWeather, calm
+
+CHICAGO = [Place("Chicago, IL", 41.88, -87.63)]
 
 
 def long_route(north_mi):
     """long_route is 900 mi due east, 15 h of driving, so it needs rest stops."""
-    start = offset_point(LatLon(40, -100), 0, north_mi)
-    return build_route(
-        [start, offset_point(start, 90, 900)], [Anchor(1, 900 * METERS_PER_MILE, 15 * HOUR)]
-    )
+    return east(900, start=offset_point(START, 0, north_mi))
 
 
 @pytest.fixture
 def live(monkeypatch, settings):
     settings.TOMTOM_API_KEY = "test-key"
-    routing = FakeRouting([long_route(0), long_route(60), long_route(120)])
-    search = FakeSearch([Place("Chicago, IL", 41.88, -87.63)])
-
-    class Both:
-        suggest = search.suggest
-        truck_routes = routing.truck_routes
-
-    monkeypatch.setattr(providers, "tomtom_client", Both)
+    routing = FakeTomTom([long_route(0), long_route(60), long_route(120)], places=CHICAGO)
+    monkeypatch.setattr(providers, "tomtom_client", lambda: routing)
     monkeypatch.setattr(providers, "weather_client", lambda: FakeWeather(calm))
     return routing
 
@@ -59,13 +50,8 @@ def test_smoke_trip_needs_a_tomtom_key(settings):
 
 
 def test_smoke_trip_fails_when_the_plan_falls_short(live, monkeypatch):
-    short = FakeRouting([long_route(0)])
-
-    class Both:
-        suggest = FakeSearch([Place("Chicago, IL", 41.88, -87.63)]).suggest
-        truck_routes = short.truck_routes
-
-    monkeypatch.setattr(providers, "tomtom_client", Both)
+    short = FakeTomTom([long_route(0)], places=CHICAGO)
+    monkeypatch.setattr(providers, "tomtom_client", lambda: short)
 
     with pytest.raises(CommandError, match="expected 3 routes, got 1"):
         call_command("smoke_trip", stdout=StringIO())
