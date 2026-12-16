@@ -768,6 +768,21 @@ input {
   fill: #fff;
 }
 
+/* Map notice: the street map or the map itself failed */
+.map-notice {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 52px; /* clear of the zoom buttons */
+  max-width: 420px;
+  padding: 9px 12px;
+  border-radius: var(--radius-control);
+  background: var(--warning-bg);
+  color: var(--warning-ink);
+  font-size: 0.86rem;
+  box-shadow: 0 1px 4px rgb(27 36 48 / 18%);
+}
+
 /* Truck pins: a badge with a tip on the road, in the route's colour */
 .truck-pin {
   pointer-events: none; /* clicks reach the checkpoints and routes beneath */

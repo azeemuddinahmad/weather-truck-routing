@@ -9,7 +9,7 @@ import { RISK_LEVELS } from '../risk/rules'
 import { planOf, restStopAt, routeOf, threeRoutes } from '../test/plan'
 import { checkpointPoints, routeLines, routesBounds } from './geojson'
 import { heatmapFeatures, heatmapWeight } from './heatmapStyle'
-import { LAYER } from './layers'
+import { BASEMAP_STYLE, LAYER } from './layers'
 import TripMap from './TripMap'
 
 type LonLat = [number, number]
@@ -124,6 +124,14 @@ vi.mock('react-map-gl/maplibre', () => ({
 function clickMap(layer: string, properties: Record<string, unknown>) {
   const onClick = fake.map.onClick as (event: unknown) => void
   act(() => onClick({ features: [{ layer: { id: layer }, properties }] }))
+}
+
+// mapError sends the map an error event, as MapLibre emits for a failed request.
+function mapError(sourceId?: string) {
+  const onError = fake.map.onError as (event: unknown) => void
+  act(() =>
+    onError({ type: 'error', error: new Error('Failed to fetch'), sourceId }),
+  )
 }
 
 function clockFor(plan: TripPlan): ForecastClock {
@@ -330,6 +338,20 @@ describe('TripMap', () => {
       'https://tiles.openfreemap.org/styles/positron',
     )
   })
+
+  it('opens a checkpoint popup in a corner clear of the route, toward the middle of the map', () => {
+    // Route 1 runs due east below and right of the map's middle, so the popup opens up-left.
+    render(
+      <TripMap plan={threeRoutes()} selected={1} onSelectRoute={vi.fn()} />,
+    )
+
+    clickMap(LAYER.checkpoints, { route: 1, checkpoint: 1 })
+
+    expect(screen.getByRole('dialog')).toHaveAttribute(
+      'data-anchor',
+      'bottom-right',
+    )
+  })
 })
 
 describe('TripMap heatmap', () => {
@@ -496,5 +518,48 @@ describe('TripMap trucks', () => {
     expect(screen.getByRole('img', { name: /^Route 1 truck/ })).not.toHaveClass(
       'truck-marker--selected',
     )
+  })
+})
+
+describe('TripMap basemap', () => {
+  it('says so and draws on a plain background when the street map fails to load', () => {
+    fake.autoLoad = false
+    render(
+      <TripMap plan={threeRoutes()} selected={1} onSelectRoute={vi.fn()} />,
+    )
+    expect(fake.map.mapStyle).toBe(BASEMAP_STYLE)
+
+    mapError()
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "The street map couldn't load",
+    )
+    expect(fake.map.mapStyle).toMatchObject({ version: 8, sources: {} })
+  })
+
+  it('says so when street map tiles fail after it loads, keeping its style', () => {
+    render(
+      <TripMap plan={threeRoutes()} selected={1} onSelectRoute={vi.fn()} />,
+    )
+
+    mapError('openmaptiles')
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "The street map couldn't load",
+    )
+    expect(fake.map.mapStyle).toBe(BASEMAP_STYLE)
+  })
+
+  it('keeps quiet about errors that are not the street map', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(
+      <TripMap plan={threeRoutes()} selected={1} onSelectRoute={vi.fn()} />,
+    )
+
+    mapError('routes')
+    mapError()
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(consoleError).toHaveBeenCalledTimes(2)
   })
 })

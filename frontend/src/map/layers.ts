@@ -1,11 +1,27 @@
 // Map layers for routes and checkpoints; their data never changes with the selection, only filters do.
-import type { ExpressionSpecification, FilterSpecification } from 'maplibre-gl'
+import type {
+  ExpressionSpecification,
+  FilterSpecification,
+  StyleSpecification,
+} from 'maplibre-gl'
 import type { LayerProps } from 'react-map-gl/maplibre'
 import { RISK_LEVELS } from '../risk/rules'
 import { riskColor } from '../risk/scale'
 
 // BASEMAP_STYLE is OpenFreeMap's muted Positron, so the risk colours stand out.
 export const BASEMAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
+// FALLBACK_STYLE is a plain background, so routes still draw if the street map can't load.
+export const FALLBACK_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [
+    {
+      id: 'background',
+      type: 'background',
+      paint: { 'background-color': '#e9ecef' },
+    },
+  ],
+}
 const SELECTED_ROUTE_COLOR = '#1d4f91' // interstate-shield blue
 const OTHER_ROUTE_COLOR = '#7d8794'
 const CASING_COLOR = '#ffffff'

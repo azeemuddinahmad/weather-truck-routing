@@ -9,6 +9,7 @@ import {
   NavigationControl,
   Popup,
   Source,
+  type ErrorEvent,
   type MapLayerMouseEvent,
   type MapRef,
 } from 'react-map-gl/maplibre'
@@ -22,8 +23,15 @@ import {
   routesBounds,
 } from './geojson'
 import { HeatmapLayer } from './HeatmapLayer'
-import { BASEMAP_STYLE, checkpointLayer, LAYER, routeLayers } from './layers'
+import {
+  BASEMAP_STYLE,
+  checkpointLayer,
+  FALLBACK_STYLE,
+  LAYER,
+  routeLayers,
+} from './layers'
 import { CheckpointDetails, RestStopDetails } from './MapPopups'
+import { popupAnchor, routeNeighbours, type PopupAnchor } from './popupAnchor'
 import { describeRestStop } from './restStops'
 import { TruckMarkers } from './TruckMarkers'
 
@@ -37,6 +45,17 @@ const ATTRIBUTION = [
   'Weather <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)',
 ]
 
+// Sources TripMap draws itself; errors from any other come from the street map.
+const OWN_SOURCES = new Set(['routes', 'checkpoints', 'heatmap'])
+const TROUBLE: Record<MapTrouble, string> = {
+  basemap:
+    "The street map couldn't load. Routes, checkpoints and weather still show; reload the page to try again.",
+  map: "The map couldn't start in this browser. The route list still compares every route.",
+}
+
+// MapTrouble is why the map can't show everything: its street map, or the map itself.
+type MapTrouble = 'basemap' | 'map'
+
 type PopupTarget =
   | { kind: 'checkpoint'; checkpoint: Checkpoint }
   | { kind: 'rest'; stop: RestStop }
@@ -45,6 +64,7 @@ interface OpenPopup {
   plan: TripPlan
   route: number
   target: PopupTarget
+  anchor?: PopupAnchor
 }
 
 interface TripMapProps {
@@ -68,6 +88,8 @@ export default function TripMap({
   const [loaded, setLoaded] = useState(false)
   const [hovering, setHovering] = useState(false)
   const [popup, setPopup] = useState<OpenPopup | null>(null)
+  const [trouble, setTrouble] = useState<MapTrouble | null>(null)
+  const [plainStyle, setPlainStyle] = useState(false)
 
   const routes = plan?.routes ?? NO_ROUTES
   const lines = useMemo(() => routeLines(routes), [routes])
@@ -84,7 +106,39 @@ export default function TripMap({
 
   function open(next: PopupTarget) {
     if (plan && selected !== null)
-      setPopup({ plan, route: selected, target: next })
+      setPopup({ plan, route: selected, target: next, anchor: anchorFor(next) })
+  }
+
+  // anchorFor opens a popup in a corner the route doesn't cross, so neighbours stay clickable.
+  function anchorFor(next: PopupTarget): PopupAnchor | undefined {
+    const map = mapRef.current
+    if (!map || !route) return undefined
+    const place = next.kind === 'checkpoint' ? next.checkpoint : next.stop
+    const [from, to] = routeNeighbours(route, place.mile).map((point) =>
+      map.project(point),
+    )
+    const at = map.project([place.lon, place.lat])
+    const { clientWidth, clientHeight } = map.getContainer()
+    return popupAnchor(
+      [to.x - from.x, to.y - from.y],
+      [clientWidth / 2 - at.x, clientHeight / 2 - at.y],
+    )
+  }
+
+  function onError(event: ErrorEvent) {
+    // A map that couldn't be created (no WebGL) reports with no target.
+    if (event.target === null) {
+      setTrouble('map')
+      return
+    }
+    const { sourceId } = event as ErrorEvent & { sourceId?: string }
+    if (sourceId ? OWN_SOURCES.has(sourceId) : loaded) {
+      console.error(event.error)
+      return
+    }
+    // Before load, the style itself failed: draw on a plain background instead.
+    if (!loaded) setPlainStyle(true)
+    setTrouble('basemap')
   }
 
   function onClick(event: MapLayerMouseEvent) {
@@ -103,80 +157,96 @@ export default function TripMap({
   }
 
   return (
-    <Map
-      ref={mapRef}
-      initialViewState={CONTINENTAL_US}
-      mapStyle={BASEMAP_STYLE}
-      attributionControl={false}
-      interactiveLayerIds={INTERACTIVE_LAYERS}
-      cursor={hovering ? 'pointer' : 'grab'}
-      onMouseEnter={() => setHovering(true)}
-      onMouseLeave={() => setHovering(false)}
-      onClick={onClick}
-      onLoad={() => setLoaded(true)}
-    >
-      <NavigationControl position="top-right" showCompass={false} />
-      <AttributionControl
-        position="bottom-right"
-        compact
-        customAttribution={ATTRIBUTION}
-      />
-
-      {plan && clock && heatmap?.status === 'ready' && (
-        <HeatmapLayer
-          heatmap={heatmap}
-          grid={plan.corridor_grid}
-          clock={clock}
+    <>
+      <Map
+        ref={mapRef}
+        initialViewState={CONTINENTAL_US}
+        mapStyle={plainStyle ? FALLBACK_STYLE : BASEMAP_STYLE}
+        attributionControl={false}
+        interactiveLayerIds={INTERACTIVE_LAYERS}
+        cursor={hovering ? 'pointer' : 'grab'}
+        onMouseEnter={() => setHovering(true)}
+        onMouseLeave={() => setHovering(false)}
+        onClick={onClick}
+        onLoad={() => setLoaded(true)}
+        onError={onError}
+      >
+        <NavigationControl position="top-right" showCompass={false} />
+        <AttributionControl
+          position="bottom-right"
+          compact
+          customAttribution={ATTRIBUTION}
         />
-      )}
-      <Source id="routes" type="geojson" data={lines}>
-        {routeLayers(selected).map((layer) => (
-          <Layer key={layer.id} {...layer} />
-        ))}
-      </Source>
-      <Source id="checkpoints" type="geojson" data={points}>
-        <Layer {...checkpointLayer(selected)} />
-      </Source>
 
-      {route?.rest_stops.map((stop) => (
-        <Marker
-          key={stop.start}
-          longitude={stop.lon}
-          latitude={stop.lat}
-          anchor="center"
-          onClick={(event) => {
-            // Keep the map's own click from closing the popup this opens.
-            event.originalEvent.stopPropagation()
-            open({ kind: 'rest', stop })
-          }}
-        >
-          <button
-            type="button"
-            className="rest-marker"
-            aria-label={`Rest stop: ${describeRestStop(stop)}`}
+        {plan && clock && heatmap?.status === 'ready' && (
+          <HeatmapLayer
+            heatmap={heatmap}
+            grid={plan.corridor_grid}
+            clock={clock}
+          />
+        )}
+        <Source id="routes" type="geojson" data={lines}>
+          {routeLayers(selected).map((layer) => (
+            <Layer key={layer.id} {...layer} />
+          ))}
+        </Source>
+        <Source id="checkpoints" type="geojson" data={points}>
+          <Layer {...checkpointLayer(selected)} />
+        </Source>
+
+        {route?.rest_stops.map((stop) => (
+          <Marker
+            key={stop.start}
+            longitude={stop.lon}
+            latitude={stop.lat}
+            anchor="center"
+            onClick={(event) => {
+              // Keep the map's own click from closing the popup this opens.
+              event.originalEvent.stopPropagation()
+              open({ kind: 'rest', stop })
+            }}
           >
-            <svg viewBox="0 0 12 12" aria-hidden="true">
-              <rect x="3" y="2.5" width="2" height="7" rx="0.5" />
-              <rect x="7" y="2.5" width="2" height="7" rx="0.5" />
-            </svg>
-          </button>
-        </Marker>
-      ))}
+            <button
+              type="button"
+              className="rest-marker"
+              aria-label={`Rest stop: ${describeRestStop(stop)}`}
+            >
+              <svg viewBox="0 0 12 12" aria-hidden="true">
+                <rect x="3" y="2.5" width="2" height="7" rx="0.5" />
+                <rect x="7" y="2.5" width="2" height="7" rx="0.5" />
+              </svg>
+            </button>
+          </Marker>
+        ))}
 
-      {plan && clock && (
-        <TruckMarkers plan={plan} selected={selected} clock={clock} />
+        {plan && clock && (
+          <TruckMarkers plan={plan} selected={selected} clock={clock} />
+        )}
+
+        {target && (
+          <MapPopup
+            target={target}
+            anchor={popup?.anchor}
+            onClose={() => setPopup(null)}
+          />
+        )}
+      </Map>
+      {trouble && (
+        <p role="alert" className="map-notice">
+          {TROUBLE[trouble]}
+        </p>
       )}
-
-      {target && <MapPopup target={target} onClose={() => setPopup(null)} />}
-    </Map>
+    </>
   )
 }
 
 function MapPopup({
   target,
+  anchor,
   onClose,
 }: {
   target: PopupTarget
+  anchor?: PopupAnchor
   onClose: () => void
 }) {
   const place = target.kind === 'checkpoint' ? target.checkpoint : target.stop
@@ -184,6 +254,7 @@ function MapPopup({
     <Popup
       longitude={place.lon}
       latitude={place.lat}
+      anchor={anchor}
       offset={12}
       maxWidth="280px"
       closeOnClick={false}
