@@ -1,5 +1,6 @@
 """Weather risk rules for a checkpoint: thresholds and load rules as one table, and classifiers."""
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -136,3 +137,69 @@ def classify_rain(in_hr: float) -> RiskLevel:
 def classify_snow(in_hr: float) -> RiskLevel:
     """classify_snow returns the snowfall rate's level."""
     return classify(_SNOW.bands, in_hr)
+
+
+# ── Checkpoint level ──
+
+
+@dataclass(frozen=True, slots=True)
+class Forecast:
+    """Forecast is the weather at a checkpoint's ETA that its risk is read from."""
+
+    wind_mph: float  # sustained speed; gusts are shown but never classified
+    rain_in_hr: float
+    snow_in_hr: float
+
+
+@dataclass(frozen=True, slots=True)
+class CheckpointRisk:
+    """CheckpointRisk is a checkpoint's level with a reason naming the condition that decided it."""
+
+    level: RiskLevel
+    reason: str
+    load_rule_applied: bool  # true when a load rule raised the wind that decided the level
+
+
+_UNKNOWN = CheckpointRisk(RiskLevel.UNKNOWN, "Forecast unavailable → Unknown", False)
+
+
+def classify_checkpoint(forecast: Forecast | None, load_lb: float) -> CheckpointRisk:
+    """classify_checkpoint returns the worst of wind (after load rules), rain and snow.
+
+    Ties go to the first of wind, rain, snow; a missing forecast or NaN value gives Unknown.
+    """
+    if forecast is None:
+        return _UNKNOWN
+    wind_mph, rain_in_hr, snow_in_hr = forecast.wind_mph, forecast.rain_in_hr, forecast.snow_in_hr
+    if any(math.isnan(value) for value in (wind_mph, rain_in_hr, snow_in_hr)):
+        return _UNKNOWN
+
+    wind_level, raised = _wind_after_load_rules(wind_mph, load_lb)
+    candidates = (
+        (_WIND, wind_mph, wind_level),
+        (_RAIN, rain_in_hr, classify_rain(rain_in_hr)),
+        (_SNOW, snow_in_hr, classify_snow(snow_in_hr)),
+    )
+    condition, value, level = max(candidates, key=lambda candidate: RISK_SCORES[candidate[2]])
+    load_rule_applied = raised and condition is _WIND
+
+    load = f" + {_format_number(load_lb)} lb" if load_rule_applied else ""
+    reason = f"{condition.label} {_format_number(value)} {condition.unit}{load} → {level.label}"
+    return CheckpointRisk(level, reason, load_rule_applied)
+
+
+def _wind_after_load_rules(mph: float, load_lb: float) -> tuple[RiskLevel, bool]:
+    base = classify_wind(mph)
+    raised_to = [
+        rule.level
+        for rule in RISK_RULES.load_rules
+        if rule.wind_min_mph <= mph < rule.wind_below_mph and load_lb > rule.over_lb
+    ]
+    level = max([base, *raised_to], key=RISK_SCORES.__getitem__)
+    return level, level != base
+
+
+def _format_number(value: float) -> str:
+    # Six decimals show provider readings unrounded, so a value never looks past its threshold.
+    # TypeScript matches it with toLocaleString("en-US", { maximumFractionDigits: 6 }).
+    return f"{value:,.6f}".rstrip("0").rstrip(".")

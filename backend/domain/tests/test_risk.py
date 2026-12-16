@@ -1,8 +1,12 @@
+import math
+
 import pytest
 
 from domain.risk import (
     RISK_RULES,
+    Forecast,
     RiskLevel,
+    classify_checkpoint,
     classify_rain,
     classify_snow,
     classify_wind,
@@ -77,6 +81,16 @@ def test_every_condition_lists_its_bands_from_mildest_to_worst():
 
         assert levels == [MODERATE, HIGH, SEVERE, NO_TRAVEL]
         assert thresholds == sorted(thresholds)
+
+
+@pytest.mark.parametrize("field", ["wind_mph", "rain_in_hr", "snow_in_hr"])
+def test_checkpoint_with_a_nan_value_is_unknown_not_low(field):
+    values = {"wind_mph": 5.0, "rain_in_hr": 0.0, "snow_in_hr": 0.0, field: math.nan}
+
+    risk = classify_checkpoint(Forecast(**values), load_lb=10_000)
+
+    assert risk.level == RiskLevel.UNKNOWN
+    assert risk.reason == "Forecast unavailable → Unknown"
 
 
 def test_conditions_are_listed_in_tie_break_order():
