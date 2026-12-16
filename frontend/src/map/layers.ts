@@ -1,10 +1,12 @@
 // Map layers for routes and checkpoints; their data never changes with the selection, only filters do.
-import type { FilterSpecification } from 'maplibre-gl'
+import type { ExpressionSpecification, FilterSpecification } from 'maplibre-gl'
 import type { LayerProps } from 'react-map-gl/maplibre'
-import { RISK_COLOR } from './geojson'
+import { RISK_LEVELS } from '../risk/rules'
+import { riskColor } from '../risk/scale'
 
+// BASEMAP_STYLE is OpenFreeMap's muted Positron, so the risk colours stand out.
 export const BASEMAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
-export const SELECTED_ROUTE_COLOR = '#1d4f91' // interstate-shield blue
+const SELECTED_ROUTE_COLOR = '#1d4f91' // interstate-shield blue
 const OTHER_ROUTE_COLOR = '#7d8794'
 const CASING_COLOR = '#ffffff'
 
@@ -18,12 +20,21 @@ export const LAYER = {
   checkpoints: 'checkpoints',
 } as const
 
-// onRoute keeps the features of route `index`; offRoute keeps the others.
-export function onRoute(index: number | null): FilterSpecification {
+// RISK_COLOR colours a feature by its `level` property with the risk scale.
+// A spread can't satisfy the match tuple's type, hence the cast.
+export const RISK_COLOR = [
+  'match',
+  ['get', 'level'],
+  ...RISK_LEVELS.flatMap((level) => [level, riskColor(level)]),
+  riskColor('unknown'),
+] as unknown as ExpressionSpecification
+
+// No route has index -1, so with nothing selected every route counts as "other".
+function onRoute(index: number | null): FilterSpecification {
   return ['==', ['get', 'route'], index ?? -1]
 }
 
-export function offRoute(index: number | null): FilterSpecification {
+function offRoute(index: number | null): FilterSpecification {
   return ['!=', ['get', 'route'], index ?? -1]
 }
 

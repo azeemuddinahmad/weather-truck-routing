@@ -1,7 +1,8 @@
 import type { PlannedRoute } from '../api/types'
 import { formatClock, formatDuration, formatMiles } from '../format'
 import { RISK_LEVELS } from '../risk/rules'
-import { riskColor, riskLabel } from '../risk/scale'
+import { riskLabel } from '../risk/scale'
+import { RiskSwatch, Stat } from '../ui'
 import { RiskStrip } from './RiskStrip'
 
 const SCORED_LEVELS = RISK_LEVELS.filter((level) => level !== 'unknown')
@@ -75,10 +76,7 @@ export function RouteCard({
                   : 'level-miles__item level-miles__item--none'
               }
             >
-              <span
-                className="swatch"
-                style={{ backgroundColor: riskColor(level) }}
-              />
+              <RiskSwatch level={level} />
               <span className="level-miles__label">{riskLabel(level)}</span>
               <span className="level-miles__value">{formatMiles(miles)}</span>
             </li>
@@ -99,27 +97,10 @@ export function RouteCard({
           <Stat
             term="Unknown weather"
             value={formatMiles(unknown_miles)}
-            className="stat--unknown"
+            className="stat stat--unknown"
           />
         )}
       </dl>
     </li>
-  )
-}
-
-function Stat({
-  term,
-  value,
-  className = '',
-}: {
-  term: string
-  value: string
-  className?: string
-}) {
-  return (
-    <div className={`stat ${className}`.trim()}>
-      <dt>{term}</dt>
-      <dd>{value}</dd>
-    </div>
   )
 }

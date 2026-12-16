@@ -1,3 +1,4 @@
+// Trip planning state: one request at a time, cancelled when a newer trip replaces it.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, planTrip } from '../api/client'
 import type { TripPlan, TripRequest } from '../api/types'

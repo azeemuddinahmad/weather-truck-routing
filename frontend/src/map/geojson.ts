@@ -1,9 +1,7 @@
-// Plan data as GeoJSON for the map: built once per plan, then styled by layer expressions.
+// Plan data as GeoJSON for the map: built once per plan, then styled by the layers.
 import type { Feature, FeatureCollection, LineString, Point } from 'geojson'
-import type { ExpressionSpecification } from 'maplibre-gl'
 import type { Checkpoint, PlannedRoute } from '../api/types'
-import { RISK_LEVELS, type RiskLevel } from '../risk/rules'
-import { riskColor } from '../risk/scale'
+import type { RiskLevel } from '../risk/rules'
 
 // RouteProps tags a route line with its index in the plan.
 export interface RouteProps {
@@ -19,15 +17,6 @@ export interface CheckpointProps {
 
 // Bounds is [[west, south], [east, north]].
 export type Bounds = [[number, number], [number, number]]
-
-// RISK_COLOR colours a feature by its `level` property with the risk scale.
-// A spread can't satisfy the match tuple's type, hence the cast.
-export const RISK_COLOR = [
-  'match',
-  ['get', 'level'],
-  ...RISK_LEVELS.flatMap((level) => [level, riskColor(level)]),
-  riskColor('unknown'),
-] as unknown as ExpressionSpecification
 
 // routeLines draws each route as a line.
 export function routeLines(

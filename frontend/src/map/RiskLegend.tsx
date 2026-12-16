@@ -1,5 +1,6 @@
 import { RISK_LEVELS } from '../risk/rules'
-import { riskColor, riskLabel } from '../risk/scale'
+import { riskLabel } from '../risk/scale'
+import { RiskSwatch } from '../ui'
 
 // RiskLegend is the key to the risk colours on the map.
 export function RiskLegend() {
@@ -11,10 +12,7 @@ export function RiskLegend() {
       <ul aria-labelledby="risk-legend-title">
         {RISK_LEVELS.map((level) => (
           <li key={level}>
-            <span
-              className="swatch swatch--round"
-              style={{ backgroundColor: riskColor(level) }}
-            />
+            <RiskSwatch level={level} round />
             {riskLabel(level)}
           </li>
         ))}

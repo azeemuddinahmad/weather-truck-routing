@@ -10,6 +10,7 @@ export interface ExampleTrip {
   interval: Interval
 }
 
+// EXAMPLE_TRIPS are offered on the form, windy I-80 first.
 export const EXAMPLE_TRIPS: readonly ExampleTrip[] = [
   {
     name: 'Windy I-80',
