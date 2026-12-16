@@ -1,5 +1,6 @@
 """Django settings, read from the environment (and the repo-root `.env` in local dev)."""
 
+import os
 from pathlib import Path
 
 import environ
@@ -16,7 +17,8 @@ DEPLOYED = env.str("VERCEL_ENV", default="") in {"production", "preview"}
 
 DEBUG = not DEPLOYED and env.bool("DJANGO_DEBUG", default=False)
 
-SECRET_KEY = env.str("DJANGO_SECRET_KEY", default="")
+# Read directly: django-environ would treat a key starting with "$" as a reference to another var.
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
     if DEPLOYED:
         raise ImproperlyConfigured(

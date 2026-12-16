@@ -23,7 +23,7 @@ print(json.dumps({
 
 
 def load_settings(**env):
-    """load_settings imports the settings in a fresh interpreter that sees only `env`."""
+    """load_settings imports the settings in a fresh interpreter; .env fills only unset names."""
     return subprocess.run(
         [sys.executable, "-c", READ_SETTINGS],
         cwd=BACKEND,
@@ -56,6 +56,12 @@ def test_deployed_settings_use_the_secret_key_and_keep_debug_off():
     assert settings["DEBUG"] is False
 
 
+def test_deployed_settings_take_a_secret_key_that_starts_with_a_dollar_sign():
+    settings = settings_of(load_settings(VERCEL_ENV="production", DJANGO_SECRET_KEY="$3cret"))
+
+    assert settings["SECRET_KEY"] == "$3cret"
+
+
 def test_deployed_settings_allow_vercel_domains_and_listed_hosts():
     settings = settings_of(
         load_settings(
@@ -69,9 +75,7 @@ def test_deployed_settings_allow_vercel_domains_and_listed_hosts():
 
 
 def test_deployed_settings_log_request_errors_to_stderr():
-    result = load_settings(
-        VERCEL_ENV="production", DJANGO_SECRET_KEY="s3cret", DJANGO_DEBUG="false"
-    )
+    result = load_settings(VERCEL_ENV="production", DJANGO_SECRET_KEY="s3cret")
 
     assert "request failed" in result.stderr
 
