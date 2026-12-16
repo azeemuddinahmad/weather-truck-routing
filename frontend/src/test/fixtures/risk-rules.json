@@ -1,0 +1,131 @@
+{
+  "levels": [
+    {
+      "level": "low",
+      "label": "Low",
+      "score": 0
+    },
+    {
+      "level": "moderate",
+      "label": "Moderate",
+      "score": 1
+    },
+    {
+      "level": "high",
+      "label": "High",
+      "score": 2
+    },
+    {
+      "level": "severe",
+      "label": "Severe",
+      "score": 3
+    },
+    {
+      "level": "no_travel",
+      "label": "No Travel",
+      "score": 4
+    },
+    {
+      "level": "unknown",
+      "label": "Unknown",
+      "score": null
+    }
+  ],
+  "conditions": [
+    {
+      "forecast_field": "wind_mph",
+      "label": "Wind",
+      "unit": "mph",
+      "bands": [
+        {
+          "level": "moderate",
+          "threshold": 25,
+          "inclusive": true
+        },
+        {
+          "level": "high",
+          "threshold": 35,
+          "inclusive": true
+        },
+        {
+          "level": "severe",
+          "threshold": 45,
+          "inclusive": true
+        },
+        {
+          "level": "no_travel",
+          "threshold": 55,
+          "inclusive": true
+        }
+      ]
+    },
+    {
+      "forecast_field": "rain_in_hr",
+      "label": "Rain",
+      "unit": "in/hr",
+      "bands": [
+        {
+          "level": "moderate",
+          "threshold": 0.1,
+          "inclusive": true
+        },
+        {
+          "level": "high",
+          "threshold": 0.25,
+          "inclusive": true
+        },
+        {
+          "level": "severe",
+          "threshold": 0.5,
+          "inclusive": true
+        },
+        {
+          "level": "no_travel",
+          "threshold": 1.0,
+          "inclusive": false
+        }
+      ]
+    },
+    {
+      "forecast_field": "snow_in_hr",
+      "label": "Snow",
+      "unit": "in/hr",
+      "bands": [
+        {
+          "level": "moderate",
+          "threshold": 0.5,
+          "inclusive": true
+        },
+        {
+          "level": "high",
+          "threshold": 1.0,
+          "inclusive": true
+        },
+        {
+          "level": "severe",
+          "threshold": 2.0,
+          "inclusive": true
+        },
+        {
+          "level": "no_travel",
+          "threshold": 3.0,
+          "inclusive": false
+        }
+      ]
+    }
+  ],
+  "load_rules": [
+    {
+      "wind_min_mph": 45,
+      "wind_below_mph": 55,
+      "over_lb": 30000,
+      "level": "no_travel"
+    },
+    {
+      "wind_min_mph": 35,
+      "wind_below_mph": 45,
+      "over_lb": 40000,
+      "level": "severe"
+    }
+  ]
+}
