@@ -5,8 +5,10 @@ from domain.risk import RiskLevel
 from domain.schedule import HOUR, MINUTE
 from domain.scoring import RouteScore
 
+INCOMPLETE = "; incomplete weather: every route has Unknown miles"
 
-def score(no_travel=0.0, severe=0.0, high=0.0, average=1.0, trip_s=20 * HOUR):
+
+def score(no_travel=0.0, severe=0.0, high=0.0, average=1.0, trip_s=20 * HOUR, unknown=0.0):
     """score builds a route score from the fields ranking reads; the rest of the route is Low."""
     return RouteScore(
         miles_by_level={
@@ -16,7 +18,7 @@ def score(no_travel=0.0, severe=0.0, high=0.0, average=1.0, trip_s=20 * HOUR):
             RiskLevel.SEVERE: severe,
             RiskLevel.NO_TRAVEL: no_travel,
         },
-        unknown_miles=0.0,
+        unknown_miles=unknown,
         average_risk=average,
         trip_s=trip_s,
     )
@@ -122,3 +124,52 @@ def test_single_route_is_recommended_alone():
 def test_no_routes_is_rejected():
     with pytest.raises(ValueError):
         rank_routes([])
+
+
+# ── Unknown miles ──
+
+
+def test_partly_unknown_route_ranks_after_a_fully_checked_route_with_high_miles():
+    ranking = rank_routes([score(unknown=10), score(high=5, average=2)])
+
+    assert ranking.order == (1, 0)
+    assert ranking.reason == "Complete weather: 0.0 mi vs 10.0 mi Unknown"
+    assert not ranking.incomplete_weather
+
+
+def test_partly_unknown_routes_keep_the_normal_order_among_themselves():
+    routes = [score(unknown=5, severe=3), score(high=50), score(unknown=40, severe=1)]
+
+    ranking = rank_routes(routes)
+
+    assert ranking.order == (1, 2, 0)
+    assert not ranking.incomplete_weather
+
+
+def test_any_unknown_distance_counts_as_incomplete():
+    ranking = rank_routes([score(unknown=0.03), score(severe=5)])
+
+    assert ranking.order == (1, 0)
+    assert ranking.reason == "Complete weather: 0.0 mi vs 0.1 mi Unknown"
+
+
+def test_every_route_with_unknown_miles_sets_the_incomplete_weather_warning():
+    ranking = rank_routes([score(unknown=5, severe=3), score(unknown=40, severe=1)])
+
+    assert ranking.order == (1, 0)
+    assert ranking.incomplete_weather
+    assert ranking.reason == "Fewest Severe miles: 1.0 mi vs 3.0 mi" + INCOMPLETE
+
+
+def test_single_route_with_unknown_miles_sets_the_warning():
+    ranking = rank_routes([score(unknown=5)])
+
+    assert ranking.incomplete_weather
+    assert ranking.reason == "Only one route found" + INCOMPLETE
+
+
+def test_fully_checked_routes_carry_no_warning():
+    ranking = rank_routes([score(severe=2), score(severe=1)])
+
+    assert not ranking.incomplete_weather
+    assert ranking.reason == "Fewest Severe miles: 1.0 mi vs 2.0 mi"
