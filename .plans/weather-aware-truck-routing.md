@@ -27,11 +27,11 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 
 **Objective:** pure, fully tested domain logic (no I/O) for checkpoint risk, rest breaks and route ranking.
 
-- [ ] 2.1 Risk rules as one data table (thresholds and load rules), plus a classifier for each condition (wind mph, rain in/hr, snow in/hr) that reads it. Check: tests at every threshold edge.
-- [ ] 2.2 Checkpoint level is the worst of wind (after load rules), rain and snow. It carries a reason naming the deciding condition, and whether a load rule raised it (e.g. "Wind 38 mph + 42,000 lb → Severe"). A missing forecast gives Unknown. Check: tests at the edges of both wind and weight (30,000/30,001 lb; 40,000/40,001 lb), and for Unknown.
-- [ ] 2.3 Shared golden cases file (inputs → level and reason) that the Python tests run now and the TypeScript tests run in phase 4. Check: pytest runs every case.
-- [ ] 2.4 Driving schedule: turns cumulative driving time into clock time under simplified rules for truck drivers' hours. A 30-min break comes after 8 h of driving; driving stops at 11 h, or 14 h after coming on duty; then 10 h off. Output is ETAs plus rest stops (start, end, mile). Check: tests for short, 1-day and multi-day trips.
-- [ ] 2.5 Route scoring: miles at each level, mile-weighted average risk, Unknown miles and total trip time. Check: tests on hand-built checkpoint lists.
+- [x] 2.1 Risk rules as one data table (thresholds and load rules), plus a classifier for each condition (wind mph, rain in/hr, snow in/hr) that reads it. Check: tests at every threshold edge.
+- [x] 2.2 Checkpoint level is the worst of wind (after load rules), rain and snow. It carries a reason naming the deciding condition, and whether a load rule raised it (e.g. "Wind 38 mph + 42,000 lb → Severe"). A missing forecast gives Unknown. Check: tests at the edges of both wind and weight (30,000/30,001 lb; 40,000/40,001 lb), and for Unknown.
+- [x] 2.3 Shared golden cases file (inputs → level and reason) that the Python tests run now and the TypeScript tests run in phase 4. Check: pytest runs every case.
+- [x] 2.4 Driving schedule: turns cumulative driving time into clock time under simplified rules for truck drivers' hours. A 30-min break comes after 8 h of driving; driving stops at 11 h, or 14 h after coming on duty; then 10 h off. Output is ETAs plus rest stops (start, end, mile). Check: tests for short, 1-day and multi-day trips.
+- [x] 2.5 Route scoring: miles at each level, mile-weighted average risk, Unknown miles and total trip time. Check: tests on hand-built checkpoint lists.
 - [ ] 2.6 Recommendation ranking with a short reason naming the deciding criterion and its values. Check: one test for each criterion deciding the outcome, plus a tie.
 
 ## Phase 3 — Trip planning API
@@ -113,3 +113,4 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 ## Results
 
 - 2026-12-16 · 1.1–1.5 · opus: Makefile, Django 6.1 + DRF in `backend/` (pip/venv, ruff, pytest-django; env read from root `.env`), Vite 8 + React 19 + TS 6.0.3 in `frontend/` (Vitest, ESLint, Prettier), CI workflow; help/setup/lint/test/build pass. Left for phase 7: require `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS` in production; `make dev` leaves Vite running if Django fails.
+- 2026-12-16 · 2.1–2.6 · opus: pure `backend/domain/` (risk, schedule, scoring, ranking) with 125 tests; 44 golden cases in `shared/risk-golden-cases.json`. Calls: ties go to wind, then rain, then snow; a segment with one Unknown end takes the known level unless that level is Low; ranking compares at display precision. Open: Unknown miles are ignored in ranking (awaiting user); level labels and scores aren't in the rules table yet (serve them in 3.6).
