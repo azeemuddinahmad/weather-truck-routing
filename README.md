@@ -89,8 +89,8 @@ flowchart LR
 
 `vercel.json` defines two services. `web` is the Vite build of `frontend/`. `api` is the Django app in
 `backend/`, found through `manage.py` and `WSGI_APPLICATION`. A rewrite sends `/api/*` to `api` with the
-path unchanged, and everything else goes to `web`. The browser only ever calls its own origin, so there
-is no CORS.
+path unchanged, and everything else goes to `web`. The browser reaches our API on its own origin, so
+there is no CORS setup. It calls only Open-Meteo (heatmap) and OpenFreeMap (tiles) directly, and both allow it.
 
 ### Data flow
 
