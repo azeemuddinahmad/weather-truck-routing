@@ -76,14 +76,19 @@ input {
   outline-offset: 2px;
 }
 
-/* ── Layout: the trip sheet beside a full-height map ── */
+/* ── Layout: the trip sheet beside a full-height map, the forecast bar docked under it ── */
 .app {
   display: grid;
-  grid-template-columns: minmax(340px, 412px) 1fr;
+  grid-template-columns: minmax(340px, 412px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'sheet map'
+    'sheet forecast';
   height: 100dvh;
 }
 
 .sheet {
+  grid-area: sheet;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -94,18 +99,12 @@ input {
 }
 
 .map-pane {
-  display: flex;
-  flex-direction: column;
+  grid-area: map;
+  position: relative;
   min-width: 0;
   min-height: 0;
   background: #e9ecef;
-  container-type: inline-size; /* the forecast bar and overlays fit the map's width */
-}
-
-.map-pane__map {
-  position: relative;
-  flex: 1;
-  min-height: 0;
+  container-type: inline-size; /* the map's overlays fit its width */
 }
 
 .map-pane__placeholder {
@@ -113,26 +112,71 @@ input {
   height: 100%;
 }
 
+.forecast-dock {
+  grid-area: forecast;
+  min-width: 0;
+  container-type: inline-size; /* the forecast bar stacks when narrow */
+}
+
 @media (max-width: 760px) {
+  /* A column, so no content can widen the page, and the forecast bar can stick to the top. */
   .app {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto;
+    display: flex;
+    flex-direction: column;
     height: auto;
   }
 
   .map-pane {
-    order: -1;
-  }
-
-  .map-pane__map {
+    order: -2;
     flex: none;
     height: 52dvh;
+  }
+
+  .forecast-dock {
+    order: -1;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-shadow: 0 2px 8px rgb(27 36 48 / 14%);
   }
 
   .sheet {
     overflow: visible;
     border-right: 0;
   }
+
+  /* Fields the keyboard moves to scroll clear of the stuck forecast bar. */
+  html {
+    scroll-padding-top: 9rem;
+  }
+}
+
+/* Skip links stay out of sight until the keyboard reaches them. */
+.skip-links {
+  position: absolute;
+}
+
+.skip-link:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link:focus {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 20;
+  padding: 8px 14px;
+  border-radius: var(--radius-control);
+  background: var(--route-blue);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 2px 8px rgb(27 36 48 / 30%);
 }
 
 /* ── Masthead: a guide sign ── */
@@ -544,6 +588,20 @@ input {
   grid-template-columns: repeat(4, auto);
   justify-content: space-between;
   gap: 8px;
+}
+
+/* Four stats fit a laptop's card; a phone's narrower card takes them two by two. */
+.route-card {
+  container-type: inline-size;
+}
+
+@container (max-width: 335px) {
+  .stats:not(.stats--risk) {
+    grid-template-columns: repeat(2, auto);
+    justify-content: start;
+    column-gap: 28px;
+    row-gap: 6px;
+  }
 }
 
 .stats--risk {

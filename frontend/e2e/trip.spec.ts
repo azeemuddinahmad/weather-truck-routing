@@ -8,6 +8,24 @@ async function planWindyI80(page: Page) {
     .click()
 }
 
+// sidewaysScroll is how far the page scrolls sideways; it should never.
+function sidewaysScroll(page: Page) {
+  return page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  )
+}
+
+// focusPageStart puts the keyboard at the top of the page, as a fresh visit would.
+function focusPageStart(page: Page) {
+  return page.evaluate(() => {
+    document.body.tabIndex = -1
+    document.body.focus()
+    document.body.removeAttribute('tabindex')
+  })
+}
+
 // truckPlaces reads where MapLibre has put each truck pin on the map.
 function truckPlaces(page: Page) {
   return page
@@ -44,6 +62,7 @@ test('plans a trip, recommends a route and moves the trucks with the forecast sl
   await expect(trucks.first()).toHaveAccessibleName(
     'Route 1 truck at the origin',
   )
+  expect(await sidewaysScroll(page)).toBe(0)
   const atDeparture = await truckPlaces(page)
 
   // From here on, moving the slider must not touch the network.
@@ -117,4 +136,83 @@ test('says when the street map fails, while the routes, heatmap and trucks still
     page.getByRole('img', { name: /truck/ }).first(),
   ).toHaveAccessibleName('Route 1 truck driving at mile 50')
   expect(unexpected).toEqual([])
+})
+
+test('reaches the routes and forecast slider by keyboard before the map', async ({
+  page,
+}) => {
+  await mockServices(page)
+  await page.goto('/')
+  await planWindyI80(page)
+  await expect(
+    page.getByRole('img', { name: /^Corridor weather/ }),
+  ).toBeVisible()
+  const slider = page.getByRole('slider', { name: 'Weather and trucks at' })
+
+  // Tab from the top: the skip links first, then the form, cards and slider before the map.
+  await focusPageStart(page)
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Skip to routes' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(
+    page.getByRole('link', { name: 'Skip to forecast time' }),
+  ).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(slider).toBeFocused()
+
+  // Then tabbing through the page meets the route cards, then the slider, before the map.
+  await focusPageStart(page)
+  const stops: string[] = []
+  while (
+    stops.length < 40 &&
+    !(await slider.evaluate((el) => el === document.activeElement))
+  ) {
+    await page.keyboard.press('Tab')
+    stops.push(
+      await page.evaluate(() => {
+        const active = document.activeElement!
+        const where = active.closest('.maplibregl-map') ? 'map' : 'page'
+        return `${where}: ${active.getAttribute('aria-label') ?? active.id}`
+      }),
+    )
+  }
+  await expect(slider).toBeFocused()
+  expect(stops.filter((stop) => stop.startsWith('map'))).toEqual([])
+  expect(stops.slice(-4)).toEqual([
+    'page: Route 1, recommended',
+    'page: Route 2',
+    'page: Route 3',
+    'page: forecast-slider',
+  ])
+})
+
+test('keeps the forecast slider in reach on a phone without covering the form', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'the bar is docked under the map on wider screens')
+  await mockServices(page)
+  await page.goto('/')
+  await planWindyI80(page)
+  await expect(
+    page.getByRole('img', { name: /^Corridor weather/ }),
+  ).toBeVisible()
+  const slider = page.getByRole('slider', { name: 'Weather and trucks at' })
+  const bar = page.getByRole('region', { name: 'Forecast time' })
+
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await expect(slider).toBeInViewport()
+  expect(await sidewaysScroll(page)).toBe(0)
+
+  const fields = [
+    page.getByRole('combobox', { name: 'Origin' }),
+    page.getByRole('combobox', { name: 'Destination' }),
+    page.getByRole('spinbutton', { name: 'Load (lb)' }),
+  ]
+  for (const field of fields) {
+    await field.focus()
+    const barBox = (await bar.boundingBox())!
+    const fieldBox = (await field.boundingBox())!
+    expect(fieldBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height)
+  }
 })

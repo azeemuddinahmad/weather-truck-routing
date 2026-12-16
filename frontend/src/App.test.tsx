@@ -237,4 +237,45 @@ describe('App', () => {
       }).value,
     ).toBe('0')
   })
+
+  it('puts the forecast slider before the map, so the keyboard reaches it first', async () => {
+    stubApi(async () => Response.json(threeRoutes()))
+    render(<App />)
+    planExample()
+    const slider = await screen.findByRole('slider', {
+      name: 'Weather and trucks at',
+    })
+
+    const map = screen.getByRole('region', { name: 'Route map' })
+    expect(
+      slider.compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    const card = screen.getByRole('button', { name: 'Route 1, recommended' })
+    expect(
+      card.compareDocumentPosition(slider) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it('offers skip links to the routes and the forecast slider once planned', async () => {
+    stubApi(async () => Response.json(threeRoutes()))
+    render(<App />)
+    expect(
+      screen.queryByRole('link', { name: 'Skip to routes' }),
+    ).not.toBeInTheDocument()
+
+    planExample()
+    await screen.findByRole('slider', { name: 'Weather and trucks at' })
+
+    const toRoutes = screen.getByRole('link', { name: 'Skip to routes' })
+    const toSlider = screen.getByRole('link', { name: 'Skip to forecast time' })
+    const routes = screen.getByRole('heading', { name: '3 routes' })
+    expect(toRoutes).toHaveAttribute('href', `#${routes.id}`)
+    expect(routes).toHaveAttribute('tabindex', '-1')
+    expect(toSlider).toHaveAttribute(
+      'href',
+      `#${screen.getByRole('slider', { name: 'Weather and trucks at' }).id}`,
+    )
+    const [first] = document.querySelectorAll('a, button, input')
+    expect(first).toBe(toRoutes)
+  })
 })

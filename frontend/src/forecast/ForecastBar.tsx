@@ -19,7 +19,7 @@ import {
   sliderTime,
 } from './timeline'
 
-const SLIDER_ID = 'forecast-slider'
+export const SLIDER_ID = 'forecast-slider' // the slider's id, for skip links
 const TICK_HOURS = [0, 12, 24, 36, 48]
 const RAMP = heatmapKeyGradient()
 
