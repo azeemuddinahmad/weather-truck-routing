@@ -1,1 +1,1 @@
-"""Package domain holds the pure trip rules: checkpoint risk, driving schedule, scoring, ranking."""
+"""Package domain holds the pure trip logic: geometry, routes, checkpoints, risk and ranking."""

@@ -5,7 +5,7 @@ PYTHON ?= python3
 VENV := backend/.venv
 BIN := $(CURDIR)/$(VENV)/bin
 
-.PHONY: help setup dev dev-backend dev-frontend test lint format build
+.PHONY: help setup dev dev-backend dev-frontend test lint format build smoke
 
 help: ## List every target with its description
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -40,3 +40,6 @@ format: ## Auto-fix lint issues and format both apps
 build: ## Run Django's system checks and build the frontend into frontend/dist
 	cd backend && $(BIN)/python manage.py check
 	cd frontend && npm run build
+
+smoke: ## Plan a live Chicago, IL → Denver, CO trip with TomTom and Open-Meteo (needs TOMTOM_API_KEY)
+	cd backend && $(BIN)/python manage.py smoke_trip
