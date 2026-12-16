@@ -338,6 +338,14 @@
       "load_rule_applied": true
     },
     {
+      "name": "a missing reading is Unknown, even beside a calm one",
+      "forecast": { "wind_mph": 5, "rain_in_hr": null, "snow_in_hr": 0 },
+      "load_lb": 10000,
+      "level": "unknown",
+      "reason": "Forecast unavailable → Unknown",
+      "load_rule_applied": false
+    },
+    {
       "name": "a missing forecast is Unknown",
       "forecast": null,
       "load_lb": 42000,

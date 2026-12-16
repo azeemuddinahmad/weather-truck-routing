@@ -17,7 +17,9 @@ class HoursRules:
     break_after_driving_s: float = 8 * HOUR
     break_s: float = 30 * MINUTE
     max_driving_s: float = 11 * HOUR  # per shift
-    duty_window_s: float = 14 * HOUR  # from coming on duty, breaks included
+    # From coming on duty, breaks included; with only one 30-min break a shift lasts 11.5 h,
+    # so this binds only if break or other on-duty time grows.
+    duty_window_s: float = 14 * HOUR
     off_duty_s: float = 10 * HOUR
 
 
@@ -55,13 +57,13 @@ class DrivingSchedule:
     """DrivingSchedule maps cumulative driving time to clock time around its rest stops."""
 
     departure: datetime
-    driving_s: float  # total driving time
+    total_driving_s: float
     rest_stops: tuple[RestStop, ...]
 
     @property
     def arrival(self) -> datetime:
         """arrival is the ETA at the destination."""
-        return self.eta(self.driving_s)
+        return self.eta(self.total_driving_s)
 
     @property
     def trip_s(self) -> float:
@@ -70,8 +72,8 @@ class DrivingSchedule:
 
     def eta(self, driving_s: float) -> datetime:
         """eta is when the truck has driven `driving_s`, before any rest that starts there."""
-        if not 0 <= driving_s <= self.driving_s:
-            raise ValueError(f"driving_s {driving_s} is outside the trip (0 to {self.driving_s})")
+        if not 0 <= driving_s <= self.total_driving_s:
+            raise ValueError(f"driving_s {driving_s} is outside 0 to {self.total_driving_s}")
         rested = sum(
             (stop.end - stop.start for stop in self.rest_stops if stop.driving_s < driving_s),
             timedelta(),

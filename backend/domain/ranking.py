@@ -30,7 +30,8 @@ class _Criterion:
 
 
 def _miles_at(level: RiskLevel) -> Callable[[RouteScore], float]:
-    return lambda score: round(score.miles_by_level[level], 1)
+    # Rounds up to 0.1 mi so any hazard distance counts; rounding first drops float noise.
+    return lambda score: math.ceil(round(score.miles_by_level[level] * 10, 6)) / 10
 
 
 def _average(score: RouteScore) -> float:
@@ -69,7 +70,7 @@ def rank_routes(scores: Sequence[RouteScore]) -> Ranking:
     if not scores:
         raise ValueError("no routes to rank")
     keys = [tuple(criterion.value(score) for criterion in _CRITERIA) for score in scores]
-    order = tuple(sorted(range(len(scores)), key=keys.__getitem__))
+    order = tuple(sorted(range(len(scores)), key=lambda i: keys[i]))
     if len(order) == 1:
         return Ranking(order, "Only one route found")
 

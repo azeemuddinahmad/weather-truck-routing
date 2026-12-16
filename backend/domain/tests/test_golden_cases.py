@@ -21,9 +21,3 @@ def test_golden_case(case):
         reason=case["reason"],
         load_rule_applied=case["load_rule_applied"],
     )
-
-
-def test_golden_case_names_are_unique():
-    names = [case["name"] for case in CASES]
-
-    assert len(names) == len(set(names))

@@ -2,10 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from domain.schedule import HoursRules, ProfilePoint, RestKind, plan_schedule
+from domain.schedule import HOUR, MINUTE, HoursRules, ProfilePoint, RestKind, plan_schedule
 
-HOUR = 3600
-MINUTE = 60
 DEPARTURE = datetime(2026, 12, 16, 8, 0, tzinfo=UTC)
 BREAK, OFF_DUTY = RestKind.BREAK, RestKind.OFF_DUTY
 

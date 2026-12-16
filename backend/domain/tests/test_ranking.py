@@ -2,10 +2,8 @@ import pytest
 
 from domain.ranking import rank_routes
 from domain.risk import RiskLevel
+from domain.schedule import HOUR, MINUTE
 from domain.scoring import RouteScore
-
-HOUR = 3600
-MINUTE = 60
 
 
 def score(no_travel=0.0, severe=0.0, high=0.0, average=1.0, trip_s=20 * HOUR):
@@ -84,13 +82,27 @@ def test_three_routes_are_ordered_and_the_reason_compares_the_top_two():
 
 
 def test_differences_smaller_than_shown_count_as_ties():
-    a = score(severe=3.04, trip_s=10 * HOUR + 20)
-    b = score(severe=3.0, average=0.9, trip_s=10 * HOUR + 10)
+    a = score(severe=3.01, trip_s=10 * HOUR + 20)
+    b = score(severe=3.04, average=0.9, trip_s=10 * HOUR + 10)
 
     ranking = rank_routes([a, b])
 
     assert ranking.order == (1, 0)
     assert ranking.reason == "Lowest average risk: 0.90 vs 1.00"
+
+
+def test_any_hazard_distance_rounds_up_so_it_never_ties_with_none():
+    ranking = rank_routes([score(no_travel=0.03), score(no_travel=0)])
+
+    assert ranking.order == (1, 0)
+    assert ranking.reason == "Fewest No Travel miles: 0.0 mi vs 0.1 mi"
+
+
+def test_float_noise_does_not_round_miles_up():
+    ranking = rank_routes([score(severe=1.1 * 10 / 10 + 1e-12, average=2), score(severe=1.1)])
+
+    assert ranking.order == (1, 0)
+    assert ranking.reason == "Lowest average risk: 1.00 vs 2.00"
 
 
 def test_unknown_average_ranks_after_any_known_average():

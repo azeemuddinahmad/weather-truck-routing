@@ -22,6 +22,8 @@ class RiskLevel(StrEnum):
         return self.replace("_", " ").title()
 
 
+# ── Rules table ──
+
 # Scores used for "worst of" and the mile-weighted average; Unknown has none.
 RISK_SCORES: dict[RiskLevel, int] = {
     RiskLevel.LOW: 0,
@@ -45,7 +47,7 @@ class Band:
 class ConditionRule:
     """ConditionRule holds one weather condition's bands; below the first band it is Low."""
 
-    key: str  # the Forecast field it reads
+    forecast_field: str  # the Forecast field it reads, so a JSON copy of the table can classify
     label: str
     unit: str
     bands: tuple[Band, ...]  # mildest first
@@ -73,7 +75,7 @@ class RiskRules:
 RISK_RULES = RiskRules(
     conditions=(
         ConditionRule(
-            key="wind_mph",
+            forecast_field="wind_mph",
             label="Wind",
             unit="mph",
             bands=(
@@ -84,7 +86,7 @@ RISK_RULES = RiskRules(
             ),
         ),
         ConditionRule(
-            key="rain_in_hr",
+            forecast_field="rain_in_hr",
             label="Rain",
             unit="in/hr",
             bands=(
@@ -95,7 +97,7 @@ RISK_RULES = RiskRules(
             ),
         ),
         ConditionRule(
-            key="snow_in_hr",
+            forecast_field="snow_in_hr",
             label="Snow",
             unit="in/hr",
             bands=(
@@ -113,6 +115,9 @@ RISK_RULES = RiskRules(
 )
 
 _WIND, _RAIN, _SNOW = RISK_RULES.conditions
+
+
+# ── Condition classifiers ──
 
 
 def classify(bands: Sequence[Band], value: float) -> RiskLevel:
@@ -144,11 +149,11 @@ def classify_snow(in_hr: float) -> RiskLevel:
 
 @dataclass(frozen=True, slots=True)
 class Forecast:
-    """Forecast is the weather at a checkpoint's ETA that its risk is read from."""
+    """Forecast is the weather at a checkpoint's ETA; None marks a reading the provider lacks."""
 
-    wind_mph: float  # sustained speed; gusts are shown but never classified
-    rain_in_hr: float
-    snow_in_hr: float
+    wind_mph: float | None  # sustained speed; gusts are shown but never classified
+    rain_in_hr: float | None
+    snow_in_hr: float | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,12 +171,12 @@ _UNKNOWN = CheckpointRisk(RiskLevel.UNKNOWN, "Forecast unavailable → Unknown",
 def classify_checkpoint(forecast: Forecast | None, load_lb: float) -> CheckpointRisk:
     """classify_checkpoint returns the worst of wind (after load rules), rain and snow.
 
-    Ties go to the first of wind, rain, snow; a missing forecast or NaN value gives Unknown.
+    Ties go to the first of wind, rain, snow; a missing forecast or reading gives Unknown.
     """
     if forecast is None:
         return _UNKNOWN
     wind_mph, rain_in_hr, snow_in_hr = forecast.wind_mph, forecast.rain_in_hr, forecast.snow_in_hr
-    if any(math.isnan(value) for value in (wind_mph, rain_in_hr, snow_in_hr)):
+    if any(_missing(value) for value in (wind_mph, rain_in_hr, snow_in_hr)):
         return _UNKNOWN
 
     wind_level, raised = _wind_after_load_rules(wind_mph, load_lb)
@@ -195,11 +200,15 @@ def _wind_after_load_rules(mph: float, load_lb: float) -> tuple[RiskLevel, bool]
         for rule in RISK_RULES.load_rules
         if rule.wind_min_mph <= mph < rule.wind_below_mph and load_lb > rule.over_lb
     ]
-    level = max([base, *raised_to], key=RISK_SCORES.__getitem__)
+    level = max([base, *raised_to], key=lambda candidate: RISK_SCORES[candidate])
     return level, level != base
 
 
+def _missing(value: float | None) -> bool:
+    return value is None or math.isnan(value)
+
+
 def _format_number(value: float) -> str:
-    # Six decimals show provider readings unrounded, so a value never looks past its threshold.
+    # Six decimals keep provider readings (2–3 decimals) exact, so a shown value matches its level.
     # TypeScript matches it with toLocaleString("en-US", { maximumFractionDigits: 6 }).
     return f"{value:,.6f}".rstrip("0").rstrip(".")
