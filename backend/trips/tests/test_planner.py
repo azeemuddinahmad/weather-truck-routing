@@ -2,6 +2,7 @@ from datetime import timedelta
 
 import pytest
 
+from domain.corridor import corridor_grid
 from domain.risk import RiskLevel
 from domain.schedule import RestKind
 from domain.tests.routes import east
@@ -106,6 +107,12 @@ def test_the_recommendation_avoids_the_windy_route():
     assert plan.ranking.order[-1] == 2
     assert plan.ranking.recommended == 0
     assert plan.ranking.reason.startswith("Shortest total trip time")
+
+
+def test_the_corridor_grid_spans_every_route():
+    plan = plan_trip(request(), FakeTomTom(DISTINCT), FakeWeather(calm))
+
+    assert plan.corridor_grid == corridor_grid(DISTINCT)
 
 
 def test_rest_stops_are_placed_on_the_route():

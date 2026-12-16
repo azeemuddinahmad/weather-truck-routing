@@ -4,6 +4,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Any
 
+from domain.corridor import CorridorGrid
 from domain.geo import simplify
 from domain.risk import RISK_RULES, RISK_SCORES, RiskLevel
 from domain.route import Route
@@ -11,6 +12,7 @@ from trips.planner import PlannedCheckpoint, PlannedRoute, TripPlan
 
 MILE_DIGITS = 2
 COORD_DIGITS = 5  # about a metre
+GRID_COORD_DIGITS = 4  # about 11 m, plenty for points miles apart
 # About 30 m: invisible at route zoom, and a long-haul route drops from ~15k points to ~1k.
 GEOMETRY_TOLERANCE_MI = 0.02
 
@@ -37,6 +39,7 @@ def plan_json(plan: TripPlan, request: dict[str, Any]) -> dict[str, Any]:
             "incomplete_weather": ranking.incomplete_weather,
         },
         "notices": list(plan.notices),
+        "corridor_grid": _corridor_grid(plan.corridor_grid),
     }
 
 
@@ -97,6 +100,16 @@ def _checkpoint(item: PlannedCheckpoint) -> dict[str, Any]:
         "level": risk.level.value,
         "reason": risk.reason,
         "load_rule_applied": risk.load_rule_applied,
+    }
+
+
+def _corridor_grid(grid: CorridorGrid) -> dict[str, Any]:
+    return {
+        "spacing_mi": _miles(grid.spacing_mi),
+        "points": [
+            [round(point.lon, GRID_COORD_DIGITS), round(point.lat, GRID_COORD_DIGITS)]
+            for point in grid.points
+        ],
     }
 
 

@@ -210,5 +210,5 @@ def _missing(value: float | None) -> bool:
 
 def _format_number(value: float) -> str:
     # Six decimals keep provider readings (2–3 decimals) exact, so a shown value matches its level.
-    # TypeScript matches it with toLocaleString("en-US", { maximumFractionDigits: 6 }).
+    # frontend/src/risk/classifier.ts mirrors this with exact half-even rounding.
     return f"{value:,.6f}".rstrip("0").rstrip(".")

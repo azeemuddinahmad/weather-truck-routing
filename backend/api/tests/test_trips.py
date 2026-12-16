@@ -3,10 +3,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from api import providers
+from domain.corridor import MAX_POINTS, corridor_grid
 from providers.errors import NoRouteFound, ProviderError, ProviderRefused
 from providers.open_meteo import Reading
 from providers.tests.conftest import COLORADO_SPRINGS, DENVER
-from trips.tests.fakes import TOMTOM, FakeTomTom, FakeWeather
+from trips.tests.fakes import DISTINCT, TOMTOM, FakeTomTom, FakeWeather
 
 
 def departure(hours=2):
@@ -105,6 +106,20 @@ def test_plan_routes_carry_segments_and_score(client, routing, weather):
         "unknown_miles": 0,
         "average_risk": 0,
     }
+
+
+def test_plan_carries_the_corridor_grid_as_lon_lat_pairs(client, routing, weather):
+    expected = corridor_grid(DISTINCT)
+
+    grid = plan(client, trip()).json()["corridor_grid"]
+
+    assert grid["spacing_mi"] == round(expected.spacing_mi, 2)
+    assert grid["points"] == [
+        [round(point.lon, 4), round(point.lat, 4)] for point in expected.points
+    ]
+    assert 0 < len(grid["points"]) <= MAX_POINTS
+    for lon, lat in grid["points"]:
+        assert -106 < lon < -103 and 38 < lat < 41  # around Denver and Colorado Springs
 
 
 def test_unknown_weather_is_null_with_notices(client, routing, monkeypatch):

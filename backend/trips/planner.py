@@ -1,4 +1,4 @@
-"""Trip planning: routes, driving schedules, checkpoint weather and risk, scores and ranking."""
+"""Trip planning: routes, schedules, checkpoint weather and risk, scores, ranking and corridor."""
 
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Protocol
 
 from domain.checkpoints import Checkpoint, sample_checkpoints
+from domain.corridor import CorridorGrid, corridor_grid
 from domain.geo import LatLon
 from domain.ranking import Ranking, rank_routes
 from domain.risk import CheckpointRisk, classify_checkpoint
@@ -72,12 +73,13 @@ class TripPlan:
     routes: tuple[PlannedRoute, ...]
     ranking: Ranking
     notices: tuple[str, ...]
+    corridor_grid: CorridorGrid  # where the browser's heatmap reads the weather
 
 
 def plan_trip(request: TripRequest, routing: RoutingProvider, weather: WeatherProvider) -> TripPlan:
     """plan_trip finds up to 3 routes, checks their weather at the truck's ETAs and ranks them.
 
-    All routes' checkpoints share one weather lookup.
+    All routes' checkpoints share one weather lookup; one corridor grid spans every route.
     """
     search = find_routes(
         routing, request.origin, request.destination, request.load_lb, request.departure
@@ -100,7 +102,12 @@ def plan_trip(request: TripRequest, routing: RoutingProvider, weather: WeatherPr
         for route, schedule, checkpoints in drafts
     )
     ranking = rank_routes([planned.score for planned in routes])
-    return TripPlan(routes, ranking, search.notices + lookup.notices)
+    return TripPlan(
+        routes=routes,
+        ranking=ranking,
+        notices=search.notices + lookup.notices,
+        corridor_grid=corridor_grid(search.routes),
+    )
 
 
 def _plan_route(
