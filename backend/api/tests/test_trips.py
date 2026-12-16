@@ -157,7 +157,7 @@ def test_plan_with_fewer_routes_says_so(client, monkeypatch, weather):
         ({"departure": departure(hours=-1).isoformat()}, "departure"),
         ({"departure": departure(hours=7 * 24 + 1).isoformat()}, "departure"),
         ({"load_lb": -1}, "load_lb"),
-        ({"load_lb": 80_001}, "load_lb"),
+        ({"load_lb": 45_001}, "load_lb"),
         ({"load_lb": "heavy"}, "load_lb"),
         ({"interval_mi": 30}, "interval_mi"),
         ({"interval_mi": None}, "interval_mi"),
@@ -177,6 +177,26 @@ def test_every_field_is_required(client, routing, weather, field):
     del body[field]
 
     assert plan(client, body).status_code == 400
+
+
+def test_the_heaviest_load_keeps_the_truck_within_80_000_lb(client, routing, weather):
+    response = plan(client, trip(load_lb=45_000))
+
+    assert response.status_code == 200
+    assert routing.calls[0][1] == 45_000
+
+
+def test_risk_uses_the_load_alone_not_the_truck_weight(client, routing, monkeypatch):
+    # 47 mph over a 30,000 lb load is Severe; the 65,000 lb gross would make it No Travel.
+    gusty = FakeWeather(lambda _p, _e: Reading(47, 60, 0, 0))
+    monkeypatch.setattr(providers, "weather_client", lambda: gusty)
+
+    body = plan(client, trip(load_lb=30_000)).json()
+
+    checkpoint = body["routes"][0]["checkpoints"][0]
+    assert checkpoint["level"] == "severe"
+    assert checkpoint["reason"] == "Wind 47 mph → Severe"
+    assert routing.calls[0][1] == 30_000
 
 
 def test_departure_a_few_minutes_ago_counts_as_now(client, routing, weather):

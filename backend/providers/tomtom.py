@@ -13,6 +13,7 @@ import httpx
 
 from domain.geo import METERS_PER_MILE, LatLon
 from domain.route import Anchor, Route, build_route
+from domain.truck import EMPTY_TRUCK_LB
 from providers.errors import NoRouteFound, ProviderError, ProviderRefused
 
 TOMTOM_URL = "https://api.tomtom.com"
@@ -62,7 +63,8 @@ class TomTomClient:
         locations = ":".join(f"{stop.lat:.6f},{stop.lon:.6f}" for stop in stops)
         params = {
             "travelMode": "truck",
-            "vehicleWeight": round(load_lb * KG_PER_LB),
+            # TomTom weighs the whole truck, so the empty truck is added; risk uses the load alone.
+            "vehicleWeight": round((load_lb + EMPTY_TRUCK_LB) * KG_PER_LB),
             "vehicleCommercial": "true",
             "maxAlternatives": alternatives,
             "instructionsType": "coded",

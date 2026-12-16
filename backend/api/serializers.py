@@ -6,9 +6,9 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from domain.geo import LatLon, distance_mi
+from domain.truck import MAX_LOAD_LB
 from trips.planner import TripRequest
 
-MAX_LOAD_LB = 80_000  # the US federal gross weight limit, so no load can be heavier
 INTERVALS_MI = (10, 25, 50)
 # A departure set to "now" may be a few minutes old by the time the form is sent.
 DEPARTURE_GRACE = timedelta(minutes=15)

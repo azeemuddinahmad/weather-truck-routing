@@ -144,13 +144,23 @@ def test_truck_routes_sends_the_load_and_asks_for_alternatives(recorder):
     )
     params = request.url.params
     assert params["travelMode"] == "truck"
-    assert params["vehicleWeight"] == "19051"  # 42,000 lb in kg
+    assert params["vehicleWeight"] == "34927"  # 42,000 lb load + 35,000 lb empty truck, in kg
     assert params["vehicleCommercial"] == "true"
     assert params["maxAlternatives"] == "2"
     assert params["instructionsType"] == "coded"
     assert params["routeRepresentation"] == "polyline"
     assert params["departAt"] == departure.isoformat()
     assert params["key"] == KEY
+
+
+def test_an_empty_truck_is_still_routed_at_its_own_weight(recorder):
+    recorder.reply(json_body=ROUTES)
+
+    TomTomClient(KEY, recorder.client()).truck_routes(
+        [DENVER, COLORADO_SPRINGS], load_lb=0, departure=future(), alternatives=2
+    )
+
+    assert recorder.requests[0].url.params["vehicleWeight"] == "15876"  # 35,000 lb
 
 
 def test_truck_routes_routes_through_waypoints_in_order(recorder):
