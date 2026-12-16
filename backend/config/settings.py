@@ -33,6 +33,24 @@ WSGI_APPLICATION = "config.wsgi.application"
 # No models, sessions or users: the app runs without a database.
 DATABASES = {}
 
+# Per-instance memory only: no shared store. One plan can cache thousands of weather hours.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "OPTIONS": {"MAX_ENTRIES": 50_000},
+    }
+}
+
+# httpx logs request URLs at INFO, and TomTom's carry the API key.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "loggers": {
+        "httpx": {"level": "WARNING"},
+        "httpcore": {"level": "WARNING"},
+    },
+}
+
 TIME_ZONE = "UTC"
 USE_TZ = True
 

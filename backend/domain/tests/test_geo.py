@@ -1,6 +1,6 @@
 import pytest
 
-from domain.geo import LatLon, bearing_deg, distance_mi, offset_point
+from domain.geo import LatLon, bearing_deg, distance_mi, offset_point, simplify
 
 MILES_PER_DEGREE_LAT = 69.093  # on the mean-radius sphere
 
@@ -41,3 +41,35 @@ def test_offset_point_north_by_one_degree_of_latitude():
 
     assert moved.lat == pytest.approx(1, abs=1e-3)
     assert moved.lon == pytest.approx(0, abs=1e-9)
+
+
+# ── Simplification ──
+
+
+def test_simplify_drops_points_on_a_straight_line():
+    points = [LatLon(40, -100 + i * 0.01) for i in range(50)]
+
+    assert simplify(points, tolerance_mi=0.01) == [0, 49]
+
+
+def test_simplify_keeps_a_bend_beyond_the_tolerance():
+    points = [LatLon(40, -100), LatLon(40.01, -99.95), LatLon(40, -99.9)]  # bend of about 0.7 mi
+
+    assert simplify(points, tolerance_mi=0.1) == [0, 1, 2]
+
+
+def test_simplify_drops_a_wiggle_within_the_tolerance():
+    points = [LatLon(40, -100), LatLon(40.0001, -99.95), LatLon(40, -99.9)]  # about 40 ft
+
+    assert simplify(points, tolerance_mi=0.02) == [0, 2]
+
+
+def test_simplify_keeps_every_point_of_a_short_line():
+    assert simplify([LatLon(40, -100), LatLon(41, -100)], tolerance_mi=1) == [0, 1]
+    assert simplify([LatLon(40, -100)], tolerance_mi=1) == [0]
+
+
+def test_simplify_keeps_the_far_point_of_a_loop_back_to_the_start():
+    points = [LatLon(40, -100), LatLon(40, -99.9), LatLon(40.1, -99.9), LatLon(40, -100)]
+
+    assert simplify(points, tolerance_mi=0.1) == [0, 1, 2, 3]
