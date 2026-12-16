@@ -103,7 +103,7 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 - Wind risk uses sustained speed; gusts are shown but not classified.
 - Load rules: ≥55 mph is No Travel for any load; 45–<55 mph with >30,000 lb is No Travel; 35–<45 mph with >40,000 lb is Severe.
 - Each segment between consecutive checkpoints counts at the worse level of its two ends. Average risk is mile-weighted, with Low=0 … No Travel=4. Unknown miles are left out of the average and shown separately; they never count as Low.
-- Ranking order: fewest No Travel miles, then fewest Severe miles, fewest High miles, lowest average risk, shortest total trip time.
+- Ranking order: fewest No Travel miles, then fewest Severe miles, fewest High miles, lowest average risk, shortest total trip time. Routes with any Unknown miles rank after every fully checked route and use the same order among themselves. If every route has Unknown miles, the recommendation carries an incomplete-weather warning.
 - The interval (10/25/50 mi) is chosen by the user. ETAs are TomTom truck driving times plus the phase 2 rest breaks. Departure is limited to now through 7 days ahead.
 - Heatmap hour 0 is the departure hour. The heatmap uses the same rules and load as the checkpoints, on an evenly spaced grid so its colour reflects risk, not how dense the points are.
 - OpenFreeMap/OSM, TomTom and Open-Meteo (CC BY 4.0) attribution is shown on the map.
