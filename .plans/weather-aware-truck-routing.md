@@ -1,0 +1,113 @@
+# Task: Weather-aware truck routing (Spotter assessment)
+
+## Context
+
+React + Django app that recommends the safest truck route by weather, load weight and travel time.
+The user enters origin, destination, departure time and load weight. The app fetches 3 route options,
+samples weather at checkpoints every 10/25/50 miles at the truck's ETA, classifies risk with the
+spec's rules and recommends a route. It shows routes, checkpoints, risk levels, ETAs and summaries on
+a map, plus a weather heatmap along the corridor with a 0–48 h forecast slider. Grading: 40% route,
+weather, risk and recommendation logic; 40% UI, map and heatmap smoothness and performance; 15% code
+quality; 5% docs and walkthrough. Deliverables: GitHub repo, hosted app, 5–10 min Loom walkthrough.
+Everything must cost $0 with no card. Services: TomTom (truck routing, search and suggestions),
+Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap tiles, Vercel Hobby
+(the React app on the CDN, Django as a Python function in the same project).
+
+## Phase 1 — Scaffold, tooling and CI
+
+**Objective:** an empty but runnable backend and frontend, with tests, lint and CI wired through a Makefile.
+
+- [ ] 1.1 Root `Makefile` with `help` as the default target and `setup`, `dev`, `test`, `lint`, `format`, `build` wrapping both apps. Check: `make help` lists every target with its description.
+- [ ] 1.2 Django + DRF project in `backend/` with settings from env, a `GET /api/health` endpoint and pytest-django. Check: `make test` runs a passing health test.
+- [ ] 1.3 Vite + React + TypeScript app in `frontend/` with Vitest + Testing Library, ESLint and Prettier, and a dev proxy from `/api` to Django. Check: `make test` and `make lint` cover both apps; `make dev` serves both.
+- [ ] 1.4 `.gitignore`, `.env.example` (with `TOMTOM_API_KEY`) and a README stub. Check: no secrets or build output are tracked.
+- [ ] 1.5 GitHub Actions workflow running `make lint` and `make test` on every PR. Check: it passes on the phase 1 PR.
+
+## Phase 2 — Risk rules, driving schedule and ranking
+
+**Objective:** pure, fully tested domain logic (no I/O) for checkpoint risk, rest breaks and route ranking.
+
+- [ ] 2.1 Risk rules as one data table (thresholds and load rules), plus a classifier for each condition (wind mph, rain in/hr, snow in/hr) that reads it. Check: tests at every threshold edge.
+- [ ] 2.2 Checkpoint level is the worst of wind (after load rules), rain and snow. It carries a reason naming the deciding condition, and whether a load rule raised it (e.g. "Wind 38 mph + 42,000 lb → Severe"). A missing forecast gives Unknown. Check: tests at the edges of both wind and weight (30,000/30,001 lb; 40,000/40,001 lb), and for Unknown.
+- [ ] 2.3 Shared golden cases file (inputs → level and reason) that the Python tests run now and the TypeScript tests run in phase 4. Check: pytest runs every case.
+- [ ] 2.4 Driving schedule: turns cumulative driving time into clock time under simplified rules for truck drivers' hours. A 30-min break comes after 8 h of driving; driving stops at 11 h, or 14 h after coming on duty; then 10 h off. Output is ETAs plus rest stops (start, end, mile). Check: tests for short, 1-day and multi-day trips.
+- [ ] 2.5 Route scoring: miles at each level, mile-weighted average risk, Unknown miles and total trip time. Check: tests on hand-built checkpoint lists.
+- [ ] 2.6 Recommendation ranking with a short reason naming the deciding criterion and its values. Check: one test for each criterion deciding the outcome, plus a tie.
+
+## Phase 3 — Trip planning API
+
+**Objective:** `POST /api/trips/plan` returns 3 routes with checkpoints, ETAs, rest stops, weather, risk, summaries and a recommendation.
+
+- [ ] 3.1 Confirm that TomTom's terms allow drawing its routes on the OpenFreeMap basemap, and find what may be cached. Check: findings reported. A conflict goes back to the main agent before 3.2.
+- [ ] 3.2 TomTom client: suggestions for origin and destination, and truck routes with the load's weight and 2 alternatives. Each route is parsed into a polyline with cumulative distance and driving time, built from per-instruction travel times. Check: tests against recorded fixtures.
+- [ ] 3.3 When TomTom returns fewer than 3 routes, add candidates routed via offset waypoints and drop near-duplicates; if 3 still can't be found, return what exists with a notice. Check: fixture tests for 1, 2 and 3 returned routes.
+- [ ] 3.4 Checkpoint sampler: points every 10, 25 or 50 miles plus the destination. Each has a mile marker and an ETA from the phase 2 driving schedule. Check: tests on synthetic polylines, including a final short segment and a rest stop between checkpoints.
+- [ ] 3.5 Open-Meteo client for checkpoints. Calls are batched and deduplicated, and points are snapped to a fixed lattice so the cache can be reused. Each checkpoint uses the hour that covers its ETA. If Open-Meteo refuses (429) or fails, affected checkpoints become Unknown and the response carries a notice. Check: fixture tests, including hour-boundary ETAs and a 429.
+- [ ] 3.6 Endpoints `GET /api/places/suggest`, `POST /api/trips/plan` (origin, destination, departure, load lb, interval) and `GET /api/risk-rules` (the 2.1 table), with input validation returning 400. Check: API tests with mocked providers.
+- [ ] 3.7 `make smoke` target that plans a real long-haul trip (Chicago, IL → Denver, CO) with the live key. Check: it returns 3 routes with checkpoints, rest stops and a recommendation.
+
+## Phase 4 — Corridor heatmap data
+
+**Objective:** the browser gets a risk level for every corridor grid point, for every hour from 0 to 48, using the same rules as the checkpoints.
+
+- [ ] 4.1 Corridor grid in the plan response: an evenly spaced lattice within a buffer around the routes, with spacing scaled to trip length and a cap of about 150 points. Check: tests for even spacing, coverage and the cap.
+- [ ] 4.2 TypeScript risk classifier driven by `/api/risk-rules`. Check: Vitest runs every shared golden case from 2.3 and gets the same results.
+- [ ] 4.3 Browser data layer: fetches hourly Open-Meteo forecasts for 0–48 h from departure for the grid points in a few batched requests, classifies each point and hour, and builds a compact array of 49 levels per point. A refusal or failure shows "heatmap temporarily unavailable" while the routes still work. Check: tests with mocked fetch, including a 429.
+
+## Phase 5 — Trip form, map and route summaries
+
+**Objective:** a driver can plan a trip and compare the 3 routes on the map and in the summaries.
+
+- [ ] 5.1 Trip form: origin and destination with debounced suggestions, departure date/time, load weight (lb) and interval (10/25/50, default 25), with client-side validation. It offers one-click example trips, including a windy I-80 trip (Salt Lake City → Cheyenne). The page calls `/api/health` on load so Django is already running. Check: component tests.
+- [ ] 5.2 Map: the 3 routes drawn as GeoJSON layers with the recommended one highlighted, fitted to bounds. Checkpoints are coloured by level, with a popup showing mile, ETA, wind, gust, rain, snow, level and its reason. Rest stops have their own marker. Check: tests for the data-to-GeoJSON mapping.
+- [ ] 5.3 Route panel: distance, driving and total time, arrival, miles per level, average risk, a mile-by-mile risk strip, and a recommendation badge with its reason. Selecting a route highlights it on the map. Loading, error, fewer-routes and Unknown-weather states are covered. Check: component tests.
+- [ ] 5.4 Browser check of the smoke trip and the I-80 example on the local app. Check: every item in this phase is visible and correct.
+
+## Phase 6 — Heatmap, slider, performance and end-to-end test
+
+**Objective:** a smooth 0–48 h corridor heatmap tied to the trip, with no lag in the map or UI.
+
+- [ ] 6.1 Heatmap layer under the routes, built from the phase 4 data. The slider (0–48 h, labelled in local time) changes only the layer's paint/weight expression. A legend shows the risk colours. Check: tests for frame-selection logic.
+- [ ] 6.2 A truck marker on each route shows where the truck is at the slider's hour, following the driving schedule (it stays still during rest stops). Check: tests for position interpolation, including during rest.
+- [ ] 6.3 Performance: slider updates throttled to animation frames, no network calls or React re-renders of map data per step, memoized GeoJSON, heatmap loaded after routes. Check: a browser check of a slider drag shows no requests and no long tasks.
+- [ ] 6.4 Layout usable at laptop and mobile widths; labelled form fields, and a slider usable from the keyboard. Check: browser check at both widths.
+- [ ] 6.5 Playwright end-to-end test of the main flow against a mocked API (plan a trip, see routes and recommendation, move the slider), run by `make` and in CI. Check: it passes locally and in CI.
+
+## Phase 7 — Deploy and docs
+
+**Objective:** a hosted app on Vercel Hobby and docs that explain how it works.
+
+- [ ] 7.1 Vercel config: the built React app served from the CDN, and `/api/*` routed to Django as a Python function. Check: a local production-like run serves the full app.
+- [ ] 7.2 README: setup, make targets, a Mermaid architecture diagram and data flow, risk, schedule and ranking rules with the assumptions listed under Constraints, API reference, providers and attribution, limitations.
+- [ ] 7.3 Deploy to Vercel. The user links the repo (or runs `vercel login`) and sets `TOMTOM_API_KEY`; then the hosted URL is browser-checked and added to the README. Check: the smoke trip and the I-80 example work on the hosted URL.
+- [ ] 7.4 Measure the first-API-call cold start on the hosted app, with the warm-up call in place. Check: timings recorded. If the delay is still noticeable, it goes back to the user, since moving the API to Alwaysdata is their call.
+- [ ] 7.5 A 5–10 min Loom walkthrough outline in `docs/walkthrough.md` for the user to record.
+
+## Verification
+
+- `make test` and `make lint` pass, and CI is green on every phase PR; code-review findings are fixed and re-checked.
+- Every risk threshold, load rule, schedule rule and ranking criterion is covered by an edge-case test. The shared golden cases pass in both Python and TypeScript.
+- `make smoke` passes against live TomTom and Open-Meteo.
+- The Playwright end-to-end test passes.
+- Browser checks (local, then hosted): 3 routes or a notice; checkpoints with ETA, level and reason; rest stops; recommended route and reason; risk strips; truck markers following the slider; heatmap slider smooth with no network calls.
+
+## Constraints
+
+- Stack and services as listed in Context. Everything costs $0 with no card: no paid tiers, no services that need a card.
+- `TOMTOM_API_KEY` stays server-side (a git-ignored `.env` locally, a Vercel env var when hosted). The browser never calls TomTom.
+- TomTom responses are cached only as far as its terms allow (see 3.1).
+- Open-Meteo: the server fetches checkpoint weather and the browser fetches heatmap weather. The Django cache is per instance, with no shared store.
+- Unit and API tests never call external services; they use recorded fixtures or mocks.
+- Imperial units throughout (mi, mph, in/hr, lb), converted at provider boundaries. Times are stored in UTC and shown in the browser's timezone.
+- Threshold edges: wind <25 Low, 25–<35 Moderate, 35–<45 High, 45–<55 Severe, ≥55 No Travel. Rain <0.10, 0.10–<0.25, 0.25–<0.50, 0.50–1.00 Severe, >1.00 No Travel. Snow <0.5, 0.5–<1.0, 1.0–<2.0, 2.0–3.0 Severe, >3.0 No Travel.
+- Wind risk uses sustained speed; gusts are shown but not classified.
+- Load rules: ≥55 mph is No Travel for any load; 45–<55 mph with >30,000 lb is No Travel; 35–<45 mph with >40,000 lb is Severe.
+- Each segment between consecutive checkpoints counts at the worse level of its two ends. Average risk is mile-weighted, with Low=0 … No Travel=4. Unknown miles are left out of the average and shown separately; they never count as Low.
+- Ranking order: fewest No Travel miles, then fewest Severe miles, fewest High miles, lowest average risk, shortest total trip time.
+- The interval (10/25/50 mi) is chosen by the user. ETAs are TomTom truck driving times plus the phase 2 rest breaks. Departure is limited to now through 7 days ahead.
+- Heatmap hour 0 is the departure hour. The heatmap uses the same rules and load as the checkpoints, on an evenly spaced grid so its colour reflects risk, not how dense the points are.
+- OpenFreeMap/OSM, TomTom and Open-Meteo (CC BY 4.0) attribution is shown on the map.
+- Correctness and clarity over extra features: build nothing beyond this file.
+- Each phase runs on its own branch, with a PR, code review and squash-merge, per the repo's CLAUDE.md. Confirm with the user before each deploy.
+
+## Results
