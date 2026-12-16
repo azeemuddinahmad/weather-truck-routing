@@ -16,6 +16,9 @@ htmlcov/
 node_modules/
 dist/
 coverage/
+test-results/
+playwright-report/
+blob-report/
 *.local
 *.tsbuildinfo
 

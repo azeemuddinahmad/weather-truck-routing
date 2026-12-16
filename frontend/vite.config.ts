@@ -17,6 +17,7 @@ export default defineConfig({
     },
   },
   test: {
+    include: ['src/**/*.test.{ts,tsx}'], // e2e/ belongs to Playwright
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     // Local times in tests are UTC, whatever the machine's zone.
