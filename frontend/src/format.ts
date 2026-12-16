@@ -33,14 +33,18 @@ export function formatPounds(pounds: number): string {
   return `${WHOLE.format(pounds)} lb`
 }
 
-// formatClock shows an ISO time as a local weekday and time, e.g. "Thu 3:57 AM" ("… MST" with zone).
-export function formatClock(iso: string, { zone = false } = {}): string {
-  return (zone ? ZONED_CLOCK : CLOCK).format(new Date(iso)).replace(',', '')
+// formatClock shows an ISO time or epoch ms as a local weekday and time, e.g. "Thu 3:57 AM"
+// ("… MST" with zone).
+export function formatClock(
+  time: string | number,
+  { zone = false } = {},
+): string {
+  return (zone ? ZONED_CLOCK : CLOCK).format(new Date(time)).replace(',', '')
 }
 
-// formatHour shows an ISO time as a local weekday and hour, e.g. "Thu 3 PM".
-export function formatHour(iso: string): string {
-  return HOUR.format(new Date(iso)).replace(',', '')
+// formatHour shows an ISO time or epoch ms as a local weekday and hour, e.g. "Thu 3 PM".
+export function formatHour(time: string | number): string {
+  return HOUR.format(new Date(time)).replace(',', '')
 }
 
 // formatElapsed shows whole minutes as "6 h", "6 h 45 min" or "45 min".

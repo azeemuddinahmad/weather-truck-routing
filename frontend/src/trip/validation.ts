@@ -1,5 +1,6 @@
 // Trip form validation; it mirrors the API's TripPlanSerializer so most mistakes never reach it.
 import type { Interval, Place, TripRequest } from '../api/types'
+import { haversineMiles } from '../geo'
 
 export const MAX_LOAD_LB = 45_000 // 80,000 lb gross less the 35,000 lb empty truck
 // INTERVALS are the checkpoint spacings the API accepts, in miles.
@@ -10,7 +11,6 @@ const HOUR_MS = 60 * MINUTE_MS
 const DEPARTURE_GRACE_MS = 15 * MINUTE_MS // a "now" departure may be minutes old when sent
 const DEPARTURE_HORIZON_MS = 7 * 24 * HOUR_MS
 const MIN_TRIP_MI = 0.1
-const EARTH_RADIUS_MI = 3958.8
 
 // PlaceDraft is a place field: the text typed, and the suggestion picked (null until then).
 export interface PlaceDraft {
@@ -42,7 +42,14 @@ export function validateTrip(draft: TripDraft, now: Date): TripValidation {
   const errors: TripErrors = {}
   const origin = checkPlace(draft.origin, 'origin', errors)
   const destination = checkPlace(draft.destination, 'destination', errors)
-  if (origin && destination && distanceMi(origin, destination) < MIN_TRIP_MI)
+  if (
+    origin &&
+    destination &&
+    haversineMiles(
+      [origin.lon, origin.lat],
+      [destination.lon, destination.lat],
+    ) < MIN_TRIP_MI
+  )
     errors.destination = 'Destination must differ from the origin.'
 
   const departure = new Date(draft.departure)
@@ -109,15 +116,4 @@ function checkPlace(
       ? `Enter ${field === 'origin' ? 'an origin' : 'a destination'}.`
       : `Pick ${field === 'origin' ? 'an origin' : 'a destination'} from the suggestions.`
   return null
-}
-
-// distanceMi is the great-circle distance, as the API's check uses.
-function distanceMi(a: Place, b: Place): number {
-  const rad = (degrees: number) => (degrees * Math.PI) / 180
-  const dLat = rad(b.lat - a.lat)
-  const dLon = rad(b.lon - a.lon)
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2
-  return 2 * EARTH_RADIUS_MI * Math.asin(Math.sqrt(h))
 }

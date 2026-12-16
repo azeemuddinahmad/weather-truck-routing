@@ -1,12 +1,9 @@
 // Where a route's truck is at any moment, following its driving schedule along the drawn line.
 import type { PlannedRoute, RestStop } from '../api/types'
+import { haversineMiles, MILES_PER_DEGREE, type LonLat } from '../geo'
 
-const EARTH_RADIUS_MI = 3958.7613 // the backend's mean radius
-const MILES_PER_DEGREE = (EARTH_RADIUS_MI * Math.PI) / 180
 // How far from a mile's proportional spot on the line a checkpoint may be matched to it.
 const MATCH_WINDOW_SHARE = 0.1
-
-type LonLat = [lon: number, lat: number]
 
 // TruckStatus is what the truck is doing: before departure, on the road, resting or done.
 export type TruckStatus = 'waiting' | 'driving' | 'resting' | 'arrived'
@@ -38,9 +35,8 @@ export interface TruckTrack {
   along: number[] // miles along the line at each of its points
 }
 
-// truckTrack prepares a route: its schedule as time → mile, and its miles pinned to the line.
-// Checkpoints and rest stops pin route miles to the line, so the truck passes them on time
-// even where the simplified line is shorter than the driven distance.
+// truckTrack prepares a route: its schedule as time → mile, and its miles pinned to the line
+// at each checkpoint and rest stop, as the simplified line runs shorter than the road.
 export function truckTrack(route: PlannedRoute): TruckTrack {
   const departure = Date.parse(route.departure)
   const arrival = Date.parse(route.arrival)
@@ -190,16 +186,6 @@ function cumulativeMiles(line: LonLat[]): number[] {
     along.push(along[i - 1] + haversineMiles(line[i - 1], line[i]))
   }
   return along
-}
-
-function haversineMiles([lon1, lat1]: LonLat, [lon2, lat2]: LonLat): number {
-  const toRad = Math.PI / 180
-  const dLat = (lat2 - lat1) * toRad
-  const dLon = (lon2 - lon1) * toRad
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLon / 2) ** 2
-  return 2 * EARTH_RADIUS_MI * Math.asin(Math.sqrt(Math.min(h, 1)))
 }
 
 // nearestAlong is how far along the line, within [from, to] miles, it comes closest to `point`.

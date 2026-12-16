@@ -47,12 +47,17 @@ export function ForecastBar({ clock, heatmap }: ForecastBarProps) {
     throttle.push(next)
   }
 
-  const time = formatClock(
-    new Date(sliderTime(clock.departure, minutes)).toISOString(),
-    {
-      zone: true,
-    },
+  // The tick labels depend on the departure alone, not on where the slider is.
+  const ticks = useMemo(
+    () =>
+      TICK_HOURS.map((hours) => ({
+        hours,
+        label: formatHour(sliderTime(clock.departure, hours * 60)),
+      })),
+    [clock.departure],
   )
+
+  const time = formatClock(sliderTime(clock.departure, minutes), { zone: true })
   const elapsed =
     minutes === 0 ? null : `${formatElapsed(minutes)} after departure`
   const progress = { '--progress': minutes / FORECAST_MINUTES } as CSSProperties
@@ -82,7 +87,7 @@ export function ForecastBar({ clock, heatmap }: ForecastBarProps) {
           onKeyDown={onKeyDown}
         />
         <ol className="forecast__ticks" aria-hidden="true">
-          {TICK_HOURS.map((hours) => (
+          {ticks.map(({ hours, label }) => (
             <li
               key={hours}
               data-testid="forecast-tick"
@@ -91,11 +96,11 @@ export function ForecastBar({ clock, heatmap }: ForecastBarProps) {
                   ? 'forecast__tick forecast__tick--minor'
                   : 'forecast__tick'
               }
-              style={{ '--at': hours / 48 } as CSSProperties}
+              style={
+                { '--at': (hours * 60) / FORECAST_MINUTES } as CSSProperties
+              }
             >
-              {formatHour(
-                new Date(sliderTime(clock.departure, hours * 60)).toISOString(),
-              )}
+              {label}
             </li>
           ))}
         </ol>

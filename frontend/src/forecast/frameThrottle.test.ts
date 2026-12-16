@@ -1,26 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubAnimationFrames } from '../test/animationFrames'
 import { frameThrottle } from './frameThrottle'
 
-let frames: Map<number, FrameRequestCallback>
-let nextHandle: number
-
-// runFrame runs every callback waiting for the next animation frame.
-function runFrame() {
-  const waiting = [...frames.values()]
-  frames.clear()
-  for (const callback of waiting) callback(performance.now())
-}
+let runFrame: () => void
 
 beforeEach(() => {
-  frames = new Map()
-  nextHandle = 1
-  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-    frames.set(nextHandle, callback)
-    return nextHandle++
-  })
-  vi.stubGlobal('cancelAnimationFrame', (handle: number) =>
-    frames.delete(handle),
-  )
+  ;({ runFrame } = stubAnimationFrames())
 })
 
 afterEach(() => {

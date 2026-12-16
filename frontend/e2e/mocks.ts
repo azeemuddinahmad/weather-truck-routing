@@ -2,6 +2,7 @@
 import type { Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import type { TripPlan } from '../src/api/types'
+import { FALLBACK_STYLE } from '../src/map/layers'
 import { openMeteoBody, type FakeWeather } from '../src/test/openMeteoBody'
 import { threeRoutes } from '../src/test/plan'
 
@@ -11,18 +12,6 @@ const RISK_RULES: unknown = JSON.parse(
     'utf8',
   ),
 )
-// A street map with nothing but a background, so the map loads without tiles.
-const PLAIN_STYLE = {
-  version: 8,
-  sources: {},
-  layers: [
-    {
-      id: 'background',
-      type: 'background',
-      paint: { 'background-color': '#eef0f2' },
-    },
-  ],
-}
 const GRID_SPACING_MI = 20
 
 // A front of 38 mph wind moves east over the corridor, Severe for the 42,000 lb load.
@@ -67,7 +56,8 @@ export async function mockServices(
     route.fulfill({ contentType: 'text/css', body: '' }),
   )
   await page.route('https://tiles.openfreemap.org/**', (route) =>
-    basemap ? route.fulfill({ json: PLAIN_STYLE }) : route.abort(),
+    // The plain fallback style stands in for the street map, so no tiles are asked for.
+    basemap ? route.fulfill({ json: FALLBACK_STYLE }) : route.abort(),
   )
   await page.route('https://api.open-meteo.com/**', (route) =>
     route.fulfill({

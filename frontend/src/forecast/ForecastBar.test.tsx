@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HEATMAP_UNAVAILABLE } from '../heatmap/corridorHeatmap'
 import type { HeatmapState } from '../heatmap/useCorridorHeatmap'
+import { stubAnimationFrames } from '../test/animationFrames'
 import { createForecastClock, type ForecastClock } from './clock'
 import { ForecastBar } from './ForecastBar'
 
@@ -13,13 +14,7 @@ const READY: HeatmapState = {
   points: [],
 }
 
-let frames: FrameRequestCallback[]
-
-function runFrame() {
-  const waiting = frames
-  frames = []
-  act(() => waiting.forEach((callback) => callback(performance.now())))
-}
+let runFrame: () => void
 
 function renderBar(heatmap: HeatmapState = READY): {
   clock: ForecastClock
@@ -34,12 +29,7 @@ function renderBar(heatmap: HeatmapState = READY): {
 }
 
 beforeEach(() => {
-  frames = []
-  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-    frames.push(callback)
-    return frames.length
-  })
-  vi.stubGlobal('cancelAnimationFrame', () => {})
+  ;({ runFrame } = stubAnimationFrames())
 })
 
 afterEach(() => {

@@ -1,3 +1,5 @@
+// Animation-frame throttling, so bursts of input events do one update per painted frame.
+
 // FrameThrottle passes on at most one value per animation frame: the latest pushed.
 export interface FrameThrottle<T> {
   push(value: T): void
