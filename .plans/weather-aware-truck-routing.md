@@ -17,10 +17,10 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 
 **Objective:** an empty but runnable backend and frontend, with tests, lint and CI wired through a Makefile.
 
-- [ ] 1.1 Root `Makefile` with `help` as the default target and `setup`, `dev`, `test`, `lint`, `format`, `build` wrapping both apps. Check: `make help` lists every target with its description.
-- [ ] 1.2 Django + DRF project in `backend/` with settings from env, a `GET /api/health` endpoint and pytest-django. Check: `make test` runs a passing health test.
-- [ ] 1.3 Vite + React + TypeScript app in `frontend/` with Vitest + Testing Library, ESLint and Prettier, and a dev proxy from `/api` to Django. Check: `make test` and `make lint` cover both apps; `make dev` serves both.
-- [ ] 1.4 `.gitignore`, `.env.example` (with `TOMTOM_API_KEY`) and a README stub. Check: no secrets or build output are tracked.
+- [x] 1.1 Root `Makefile` with `help` as the default target and `setup`, `dev`, `test`, `lint`, `format`, `build` wrapping both apps. Check: `make help` lists every target with its description.
+- [x] 1.2 Django + DRF project in `backend/` with settings from env, a `GET /api/health` endpoint and pytest-django. Check: `make test` runs a passing health test.
+- [x] 1.3 Vite + React + TypeScript app in `frontend/` with Vitest + Testing Library, ESLint and Prettier, and a dev proxy from `/api` to Django. Check: `make test` and `make lint` cover both apps; `make dev` serves both.
+- [x] 1.4 `.gitignore`, `.env.example` (with `TOMTOM_API_KEY`) and a README stub. Check: no secrets or build output are tracked.
 - [ ] 1.5 GitHub Actions workflow running `make lint` and `make test` on every PR. Check: it passes on the phase 1 PR.
 
 ## Phase 2 — Risk rules, driving schedule and ranking
@@ -111,3 +111,5 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 - Each phase runs on its own branch, with a PR, code review and squash-merge, per the repo's CLAUDE.md. Confirm with the user before each deploy.
 
 ## Results
+
+- 2026-12-16 · 1.1–1.5 · opus: Makefile, Django 6.1 + DRF in `backend/` (pip/venv, ruff, pytest-django; env read from root `.env`), Vite 8 + React 19 + TS 6.0.3 in `frontend/` (Vitest, ESLint, Prettier), CI workflow; help/setup/lint/test/build pass. Left for phase 7: require `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS` in production; `make dev` leaves Vite running if Django fails.
