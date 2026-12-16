@@ -55,14 +55,14 @@ smoke: ## Plan a live Chicago, IL → Denver, CO trip with TomTom and Open-Meteo
 prod-local: build ## Serve frontend/dist and Django with deployed settings (http://localhost:4173); Ctrl-C stops both
 	$(MAKE) -j2 prod-backend prod-frontend
 
-# VERCEL_ENV=production applies the deployed settings (DEBUG off, secret required); .env still supplies TOMTOM_API_KEY.
-prod-backend:
+prod-backend: ## Run only Django with the deployed settings (VERCEL_ENV=production) on 127.0.0.1:8000
 	cd backend && VERCEL_ENV=production DJANGO_SECRET_KEY=local-production-check \
 		$(BIN)/python manage.py runserver --noreload 127.0.0.1:8000
 
-# vite preview serves the build like the CDN and proxies /api to Django like Vercel's rewrite.
-prod-frontend:
-	cd frontend && npx vite preview --port 4173 --strictPort
+prod-frontend: ## Serve only frontend/dist like the CDN on :4173, proxying /api to Django like Vercel's rewrite
+	cd frontend && npm run preview -- --port 4173 --strictPort
 
-deploy: ## Deploy the working copy to Vercel production with the Vercel CLI (needs `vercel login`)
+deploy: ## Deploy a clean `release` checkout to Vercel production with the Vercel CLI (needs `vercel login`)
+	@test "$$(git rev-parse --abbrev-ref HEAD)" = release || { echo "Deploy from the release branch."; exit 1; }
+	@test -z "$$(git status --porcelain)" || { echo "Commit or stash local changes first."; exit 1; }
 	$(VERCEL) deploy --prod

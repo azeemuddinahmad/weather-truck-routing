@@ -1,10 +1,7 @@
-# CLI deploys upload the working copy; keep secrets, local envs and build output out of it.
+# CLI deploys upload the working copy; keep local secrets and build output out of it.
 .env
 .env.*
 !.env.example
-**/.venv
-**/node_modules
-**/__pycache__
 **/.pytest_cache
 **/.ruff_cache
 frontend/dist

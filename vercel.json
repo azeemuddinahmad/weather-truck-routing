@@ -10,7 +10,7 @@
       "framework": "django",
       "functions": {
         "config/wsgi.py": {
-          "excludeFiles": "{**/tests/**,.venv/**,.pytest_cache/**,.ruff_cache/**}"
+          "excludeFiles": "**/tests/**"
         }
       }
     }
