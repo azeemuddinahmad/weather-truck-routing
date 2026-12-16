@@ -19,5 +19,7 @@ Run `make help` to list every target (`test`, `lint`, `format`, `build`, …).
 
 ## Layout
 
-- `backend/`: Django project (`config/`) and the API app (`api/`), tested with pytest-django.
+- `backend/`: Django project (`config/`), the API app (`api/`) and the pure trip rules (`domain/`:
+  risk, driving schedule, scoring, ranking), tested with pytest-django.
+- `shared/`: test data used by both apps, e.g. the risk golden cases.
 - `frontend/`: Vite + React + TypeScript app, tested with Vitest and Testing Library.
