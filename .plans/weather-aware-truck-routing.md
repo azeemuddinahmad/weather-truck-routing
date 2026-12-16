@@ -21,7 +21,7 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 - [x] 1.2 Django + DRF project in `backend/` with settings from env, a `GET /api/health` endpoint and pytest-django. Check: `make test` runs a passing health test.
 - [x] 1.3 Vite + React + TypeScript app in `frontend/` with Vitest + Testing Library, ESLint and Prettier, and a dev proxy from `/api` to Django. Check: `make test` and `make lint` cover both apps; `make dev` serves both.
 - [x] 1.4 `.gitignore`, `.env.example` (with `TOMTOM_API_KEY`) and a README stub. Check: no secrets or build output are tracked.
-- [ ] 1.5 GitHub Actions workflow running `make lint` and `make test` on every PR. Check: it passes on the phase 1 PR.
+- [x] 1.5 GitHub Actions workflow running `make lint` and `make test` on every PR. Check: it passes on the phase 1 PR.
 
 ## Phase 2 — Risk rules, driving schedule and ranking
 
