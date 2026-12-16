@@ -10,6 +10,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.test import Client
 from django.utils import timezone
 
+from domain.corridor import MAX_POINTS
 from domain.schedule import HOUR
 from trips.routes import WANTED_ROUTES
 
@@ -69,6 +70,10 @@ class Command(BaseCommand):
         self.stdout.write(
             f"Recommended: route {recommendation['route_index'] + 1} ({recommendation['reason']})"
         )
+        grid = plan["corridor_grid"]
+        self.stdout.write(
+            f"Corridor grid: {len(grid['points'])} points every {grid['spacing_mi']:.1f} mi"
+        )
         for notice in plan["notices"]:
             self.stdout.write(f"Notice: {notice}")
         size_kb = len(json.dumps(plan, separators=(",", ":"))) / 1024
@@ -76,7 +81,7 @@ class Command(BaseCommand):
 
 
 def problems(plan: dict[str, Any]) -> list[str]:
-    """problems lists how a plan falls short of 3 routes with checkpoints, rests and a pick."""
+    """problems lists how a plan falls short of 3 checked routes, a pick and a corridor grid."""
     routes = plan["routes"]
     wanted = WANTED_ROUTES
     found = [] if len(routes) == wanted else [f"expected {wanted} routes, got {len(routes)}"]
@@ -87,6 +92,9 @@ def problems(plan: dict[str, Any]) -> list[str]:
             found.append(f"route {number} has no rest stops")
     if not 0 <= plan["recommendation"]["route_index"] < len(routes):
         found.append("recommendation points at no route")
+    points = len(plan["corridor_grid"]["points"])
+    if not 0 < points <= MAX_POINTS:
+        found.append(f"corridor grid has {points} points, expected 1 to {MAX_POINTS}")
     return found
 
 
