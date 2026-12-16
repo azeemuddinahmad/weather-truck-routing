@@ -69,8 +69,8 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 
 - [x] 6.1 Heatmap layer under the routes, built from the phase 4 data. The slider (0–48 h, labelled in local time) changes only the layer's paint/weight expression. A legend shows the risk colours. Check: tests for frame-selection logic.
 - [x] 6.2 A truck marker on each route shows where the truck is at the slider's hour, following the driving schedule (it stays still during rest stops). Check: tests for position interpolation, including during rest.
-- [ ] 6.3 Performance: slider updates throttled to animation frames, no network calls or React re-renders of map data per step, memoized GeoJSON, heatmap loaded after routes. Check: a browser check of a slider drag shows no requests and no long tasks.
-- [ ] 6.4 Layout usable at laptop and mobile widths; labelled form fields, and a slider usable from the keyboard. Check: browser check at both widths.
+- [x] 6.3 Performance: slider updates throttled to animation frames, no network calls or React re-renders of map data per step, memoized GeoJSON, heatmap loaded after routes. Check: a browser check of a slider drag shows no requests and no long tasks.
+- [x] 6.4 Layout usable at laptop and mobile widths; labelled form fields, and a slider usable from the keyboard. Check: browser check at both widths.
 - [x] 6.5 Playwright end-to-end test of the main flow against a mocked API (plan a trip, see routes and recommendation, move the slider), run by `make` and in CI. Check: it passes locally and in CI.
 
 ## Phase 7 — Deploy and docs
