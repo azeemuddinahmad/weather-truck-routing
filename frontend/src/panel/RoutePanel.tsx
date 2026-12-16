@@ -1,0 +1,105 @@
+import type { TripPlan } from '../api/types'
+import { formatClock, formatPounds } from '../format'
+import type { PlanState } from '../trip/useTripPlan'
+import { RouteCard } from './RouteCard'
+
+interface RoutePanelProps {
+  state: PlanState
+  selected: number | null // the selected route's index in the plan
+  onSelect: (index: number) => void
+}
+
+// RoutePanel compares the planned routes, or shows where planning stands.
+export function RoutePanel({ state, selected, onSelect }: RoutePanelProps) {
+  switch (state.status) {
+    case 'idle':
+      return (
+        <p className="route-panel__intro">
+          Pick an origin and destination, or try an example trip. Each route is
+          checked for wind, rain and snow at the hour the truck gets there.
+        </p>
+      )
+    case 'loading':
+      return (
+        <div role="status" className="route-panel__loading">
+          <span className="progress" aria-hidden="true" />
+          Finding truck routes and checking the weather along each one…
+        </div>
+      )
+    case 'failed':
+      return (
+        <div role="alert" className="route-panel__error">
+          <p className="route-panel__error-title">
+            This trip couldn't be planned
+          </p>
+          <p>{state.error.message}</p>
+        </div>
+      )
+    case 'ready':
+      return (
+        <PlannedRoutes
+          plan={state.plan}
+          selected={selected}
+          onSelect={onSelect}
+        />
+      )
+  }
+}
+
+function PlannedRoutes({
+  plan,
+  selected,
+  onSelect,
+}: {
+  plan: TripPlan
+  selected: number | null
+  onSelect: (index: number) => void
+}) {
+  const { recommendation, request, routes } = plan
+  const byIndex = new Map(routes.map((route) => [route.index, route]))
+  const count = routes.length
+
+  return (
+    <section className="route-panel" aria-labelledby="routes-heading">
+      <h2 id="routes-heading">
+        {count} {count === 1 ? 'route' : 'routes'}
+      </h2>
+      <p className="route-panel__trip">
+        {request.origin.label} to {request.destination.label}, leaving{' '}
+        {formatClock(request.departure, { zone: true })} with{' '}
+        {formatPounds(request.load_lb)}
+      </p>
+      {plan.notices.map((notice) => (
+        <p key={notice} className="callout callout--notice">
+          {notice}
+        </p>
+      ))}
+      {recommendation.incomplete_weather && (
+        <p className="callout callout--warning">
+          Weather is missing on every route, so the recommendation only weighs
+          the miles that could be checked. Plan again shortly for a full check.
+        </p>
+      )}
+      <ol className="route-list" aria-label="Routes, safest first">
+        {recommendation.order.map((index, i) => {
+          const route = byIndex.get(index)
+          if (!route) return null
+          return (
+            <RouteCard
+              key={index}
+              route={route}
+              rank={i + 1}
+              reason={
+                index === recommendation.route_index
+                  ? recommendation.reason
+                  : null
+              }
+              selected={index === selected}
+              onSelect={() => onSelect(index)}
+            />
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
