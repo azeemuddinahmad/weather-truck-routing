@@ -855,9 +855,9 @@ input {
   }
 }
 
-/* Levels with no miles step back, while their text keeps AA contrast. */
+/* Levels with no miles step back by weight and swatch; --text-2 keeps AA even over the heatmap. */
 .level-miles__item--none :is(.level-miles__label, .level-miles__value) {
-  color: var(--text-3);
+  color: var(--text-2);
   font-weight: 400;
 }
 
