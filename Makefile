@@ -4,8 +4,10 @@
 PYTHON ?= python3
 VENV := backend/.venv
 BIN := $(CURDIR)/$(VENV)/bin
+VERCEL := npx --yes vercel@69
 
-.PHONY: help setup e2e-deps dev dev-backend dev-frontend test e2e lint format build smoke
+.PHONY: help setup e2e-deps dev dev-backend dev-frontend test e2e lint format build smoke \
+	prod-local prod-backend prod-frontend deploy
 
 help: ## List every target with its description
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -49,3 +51,18 @@ build: ## Run Django's system checks and build the frontend into frontend/dist
 
 smoke: ## Plan a live Chicago, IL → Denver, CO trip with TomTom and Open-Meteo (needs TOMTOM_API_KEY)
 	cd backend && $(BIN)/python manage.py smoke_trip
+
+prod-local: build ## Serve frontend/dist and Django with deployed settings (http://localhost:4173); Ctrl-C stops both
+	$(MAKE) -j2 prod-backend prod-frontend
+
+prod-backend: ## Run only Django with the deployed settings (VERCEL_ENV=production) on 127.0.0.1:8000
+	cd backend && VERCEL_ENV=production DJANGO_SECRET_KEY=local-production-check \
+		$(BIN)/python manage.py runserver --noreload 127.0.0.1:8000
+
+prod-frontend: ## Serve only frontend/dist like the CDN on :4173, proxying /api to Django like Vercel's rewrite
+	cd frontend && npm run preview -- --port 4173 --strictPort
+
+deploy: ## Deploy a clean `release` checkout to Vercel production with the Vercel CLI (needs `vercel login`)
+	@test "$$(git rev-parse --abbrev-ref HEAD)" = release || { echo "Deploy from the release branch."; exit 1; }
+	@test -z "$$(git status --porcelain)" || { echo "Commit or stash local changes first."; exit 1; }
+	$(VERCEL) deploy --prod

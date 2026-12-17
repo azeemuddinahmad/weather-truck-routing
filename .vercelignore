@@ -1,0 +1,9 @@
+# CLI deploys upload the working copy; keep local secrets and build output out of it.
+.env
+.env.*
+!.env.example
+**/.pytest_cache
+**/.ruff_cache
+frontend/dist
+frontend/test-results
+frontend/playwright-report

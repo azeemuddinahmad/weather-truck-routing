@@ -1,8 +1,10 @@
 """Django settings, read from the environment (and the repo-root `.env` in local dev)."""
 
+import os
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -10,10 +12,25 @@ env = environ.Env()
 # Real environment variables win over the file, so hosted env vars are never shadowed.
 env.read_env(BASE_DIR.parent / ".env")
 
-DEBUG = env.bool("DJANGO_DEBUG", default=False)
-# The API is stateless and signs nothing, so the dev fallback only matters if signing is added.
-SECRET_KEY = env.str("DJANGO_SECRET_KEY", default="django-insecure-local-dev-only")
+# Vercel sets VERCEL_ENV on deployed builds and functions (`vercel dev` sets "development").
+DEPLOYED = env.str("VERCEL_ENV", default="") in {"production", "preview"}
+
+DEBUG = not DEPLOYED and env.bool("DJANGO_DEBUG", default=False)
+
+# Read directly: django-environ would treat a key starting with "$" as a reference to another var.
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY:
+    if DEPLOYED:
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY is missing: set it in the Vercel project's environment variables."
+        )
+    # The API is stateless and signs nothing, so a fixed key is safe for local runs.
+    SECRET_KEY = "django-insecure-local-dev-only"
+
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
+if DEPLOYED:
+    # Vercel routes requests by host, so only this project's *.vercel.app domains reach it.
+    ALLOWED_HOSTS.append(".vercel.app")
 
 TOMTOM_API_KEY = env.str("TOMTOM_API_KEY", default="")
 
@@ -45,7 +62,10 @@ CACHES = {
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
+    "handlers": {"stderr": {"class": "logging.StreamHandler"}},
     "loggers": {
+        # Django prints request errors only when DEBUG is on; deployed logs need them too.
+        "django.request": {"handlers": ["stderr"], "level": "ERROR", "propagate": False},
         "httpx": {"level": "WARNING"},
         "httpcore": {"level": "WARNING"},
     },

@@ -77,11 +77,11 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 
 **Objective:** a hosted app on Vercel Hobby and docs that explain how it works.
 
-- [ ] 7.1 Vercel config: the built React app served from the CDN, and `/api/*` routed to Django as a Python function. Check: a local production-like run serves the full app.
-- [ ] 7.2 README: setup, make targets, a Mermaid architecture diagram and data flow, risk, schedule and ranking rules with the assumptions listed under Constraints, API reference, providers and attribution, limitations.
-- [ ] 7.3 Deploy to Vercel. The user links the repo (or runs `vercel login`) and sets `TOMTOM_API_KEY`; then the hosted URL is browser-checked and added to the README. Check: the smoke trip and the I-80 example work on the hosted URL.
+- [x] 7.1 Vercel config: the built React app served from the CDN, and `/api/*` routed to Django as a Python function. Check: a local production-like run serves the full app.
+- [x] 7.2 README: setup, make targets, a Mermaid architecture diagram and data flow, risk, schedule and ranking rules with the assumptions listed under Constraints, API reference, providers and attribution, limitations.
+- [ ] 7.3 Deploy to Vercel through Git integration. The user imports the repo (production branch `release`) and sets `TOMTOM_API_KEY` and `DJANGO_SECRET_KEY` for Production and Preview. The phase 7 PR's preview URL is browser-checked first, then production after the merge, and the production URL is added to the README. Check: the smoke trip and the I-80 example work on both.
 - [ ] 7.4 Measure the first-API-call cold start on the hosted app, with the warm-up call in place. Check: timings recorded. If the delay is still noticeable, it goes back to the user, since moving the API to Alwaysdata is their call.
-- [ ] 7.5 A 5–10 min Loom walkthrough outline in `docs/walkthrough.md` for the user to record.
+- [x] 7.5 A 5–10 min Loom walkthrough outline in `docs/walkthrough.md` for the user to record.
 
 ## Verification
 
@@ -123,3 +123,4 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 - 2026-12-16 · 5.4 · sonnet: browser check passes for every 5.1–5.3 item on Chicago→Denver (all Low; ranked by trip time, 24h31 incl. rest) and I-80 SLC→Cheyenne (I-80 route Severe at mi 350, "Wind 39 mph + 42,000 lb → Severe"; all-Low route recommended). No console errors. UX left for phase 6: a popup can cover nearby checkpoints; `/api/health` fires twice in dev (StrictMode).
 - 2026-12-16 · 6.1–6.5 (impl) · opus: heatmap (`map/HeatmapLayer.tsx`, radius 1.5 grid spacings) and forecast slider (`forecast/`, rAF clock store; only the bar re-renders; `setPaintProperty` per hour change); truck markers (`map/truckTrack.ts`); Playwright e2e (`make e2e`, CI); popup corner anchoring and basemap-failure fallback. 296 frontend tests, 4 e2e; prod-build drag: 0 long tasks, 0 requests. Calls: 15-min slider steps, arrow keys 1 h, heatmap hidden from zoom 13. Open (low): duplicated hour helpers; route-by-rank naming repeated.
 - 2026-12-17 · 6.3–6.4 checks · sonnet + opus: browser check passed (0 requests and 0 long tasks during drags; trucks hold through rests; keyboard and labels OK; popup fix OK). Fixed its findings: 390 px sideways overflow (route stats in a 2×2 column), slider sticky on phones, skip links with the slider before the map in Tab order, heatmap edge padding drawn only, copying the nearest point's levels (no extra fetches). 303 Vitest, 7 e2e.
+- 2026-12-17 · 7.1, 7.2, 7.5 · opus: `vercel.json` with Vercel Services (Beta): `web` is the Vite build, `api` is Django as one Python function, `/api/(.*)` is rewritten to it. Backend config moved to `pytest.toml`/`ruff.toml` so Vercel doesn't pip-install `pyproject.toml`. Production/preview force DEBUG off and require `DJANGO_SECRET_KEY`; `*.vercel.app` is allowed. `make prod-local` and `vercel dev --local` ran a live I-80 trip (plan about 4.7 s). README with a Mermaid diagram, and `docs/walkthrough.md`. 330 pytest, 303 Vitest, 7 e2e. Unconfirmed until the first deploy: Python 3.13 via the `.python-version` link.
