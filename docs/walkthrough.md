@@ -53,7 +53,7 @@ cue to move on; keep a timer in view.
    level, **Average risk**, and **Driving** against **Total**.
 3. Click a coloured checkpoint (orange is High) to open its popup: ETA, wind, gust, rain, snow,
    level, reason. Only the selected route's checkpoints show; pick another card if Route 1 has none.
-4. Under **Check the weather every**, pick **25 mi**. The trip re-plans by itself.
+4. Under **Check the weather every**, pick a different interval (**25 mi** if the trip uses 10 mi, otherwise **10 mi**). The trip re-plans by itself.
 5. On a calm day, point at the "Calm forecast" note instead of step 3.
 
 **Say:**
