@@ -103,6 +103,15 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 - [x] 9.5 Walkthrough fits the user's 6 min limit: rewrite `docs/walkthrough.md` to a timed outline of at most 5:45, weighted like the grading, covering the phase 8 look and 9.1–9.3. It tells the user to re-plan just before recording, since calm weather gives all-Low checkpoints, and names a departure that shows real risk. Check: the slots add up to 5:45 or less, and every claim matches the code and README.
 - [x] 9.4 PR preview browser check at desktop and 390 px: 9.1–9.3 work, the slider still makes 0 requests and 0 long tasks, and the phase 8 look is unchanged.
 
+## Phase 10 — Final review and plain-English docs
+
+**Key objective:** the last PR: review the PR #9 fixes that merged without a re-review, and add plain-English docs on how the app works and why each tool was chosen.
+
+- [ ] 10.1 Review the three PR #9 fix commits (heatmap Low alpha, zero-mile row colour, panel opacity) with the code-review process: two rule checks, two bug reviewers, and validation of each finding. Fix every validated finding on this branch, test-first. Check: findings and fixes recorded.
+- [ ] 10.2 `docs/how-it-works.md`: a plain-English walkthrough with worked examples (a trip from input to recommendation, checkpoints and ETAs with a rest break, each risk rule including a load rule, Unknown weather, ranking, heatmap and slider, the calm note and interval re-plan). No jargon or code. Check: every number and rule matches the code and README.
+- [ ] 10.3 `docs/decisions.md`: each tool or approach used, the alternatives considered, and why they were left (routing, weather, map and tiles, frontend build, hosting, heatmap approach, and the main logic calls such as Unknown miles and truck weight). Check: matches the decisions made during the task and the code.
+- [ ] 10.4 The README links both docs; the final PR gets the code-review plugin, CI and a preview sanity check, and is merged only after the user confirms.
+
 ## Verification
 
 - `make test` and `make lint` pass, and CI is green on every phase PR; code-review findings are fixed and re-checked.
@@ -160,3 +169,6 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 - 2026-12-17 · 9.5 added · main: per the user, the Loom must not exceed 6 min.
 - 2026-12-17 · 9.5 · opus: walkthrough rewritten to 5:45 (0:30 intro, 1:45 risky trip, 1:15 heatmap and slider, 0:30 phone and keyboard, 1:00 code, 0:45 hosting and docs). Seattle→Boise 2026-12-18 17:00Z still shows High on production; both demo windows recommend the longest route, because High miles tie and the lower average wins. README test counts updated to 350 and 324.
 - 2026-12-17 · 9.4 · sonnet + main: PR #10 code review found no issues; the walkthrough's interval step now picks an interval different from the trip's. The preview check passes: an interval change re-plans once with the new `interval_mi` (none with no trip; 25 then 50 ends on 50); the checkpoint beside the mile-530 rest badge stays clickable, the badge is Tab-reachable with a focus ring, and the truck sits on top; the calm note shows on an all-Low Seattle→Boise and hides on the 12-18 17:00Z High run; slider 0 requests and 0 long tasks; no TomTom or font CDN; 390 px OK. Open (low): a rest-stop popup opening downward can cover its badge.
+- 2026-12-17 · 9 post-deploy · sonnet: production after the PR #10 merge passes (Seattle→Boise all Low with the calm note; 10→25 mi re-plans with one request; Mile 615 rest badge and Mile 625 checkpoint both open; slider 0 requests; only same-origin, OpenFreeMap and Open-Meteo hosts).
+- 2026-12-17 · review gap · main: PRs #1–#10 all had the code-review plugin before merging, but commits added after review on #8 (docs), #9 (three styling fixes) and #10 (docs) were not re-reviewed. Phase 10 reviews the #9 fixes. From now on, any code change after a review gets the review re-run.
+- 2026-12-17 · phase 10 added · main: per the user, the last PR: review the PR #9 fixes, add plain-English how-it-works and decisions docs, and record the remaining task changes.
