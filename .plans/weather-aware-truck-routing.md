@@ -105,12 +105,12 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 
 ## Phase 10 — Final review and plain-English docs
 
-**Key objective:** the last PR: review the PR #9 fixes that merged without a re-review, and add plain-English docs on how the app works and why each tool was chosen.
+**Key objective:** the last PR: review the PR #9 fixes that merged without a re-review, and leave the repo with one short plain-English doc on what we built and how it works.
 
 - [x] 10.1 Review the three PR #9 fix commits (heatmap Low alpha, zero-mile row colour, panel opacity) with the code-review process: two rule checks, two bug reviewers, and validation of each finding. Fix every validated finding on this branch, test-first. Check: findings and fixes recorded.
 - [x] 10.2 `docs/how-it-works.md`: a plain-English walkthrough with worked examples (a trip from input to recommendation, checkpoints and ETAs with a rest break, each risk rule including a load rule, Unknown weather, ranking, heatmap and slider, the calm note and interval re-plan). No jargon or code. Check: every number and rule matches the code and README.
 - [x] 10.3 Dropped per the user: the repo keeps one explanatory doc (`docs/how-it-works.md`), so `docs/decisions.md` and the older `docs/walkthrough.md` are removed, and the Loom cheat sheet stays local and untracked. Was: `docs/decisions.md`: each tool or approach used, the alternatives considered, and why they were left (routing, weather, map and tiles, frontend build, hosting, heatmap approach, and the main logic calls such as Unknown miles and truck weight). Check: matches the decisions made during the task and the code.
-- [ ] 10.4 The README links `docs/how-it-works.md`; the final PR gets the code-review plugin, CI and a preview sanity check, and is merged only after the user confirms.
+- [x] 10.4 The README links `docs/how-it-works.md`; the final PR gets the code-review plugin, CI and a preview sanity check, and is merged only after the user confirms.
 
 ## Verification
 
@@ -176,3 +176,4 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 - 2026-12-17 · 10.2 · opus: `docs/how-it-works.md`, about 1,800 words in 9 sections with worked examples from live runs (Chicago→Denver at about 24 h 20 min with a break at mile 576 and a 10 h rest at mile 800; I-80 39 mph + 42,000 lb → Severe; Seattle→Boise snow 1.24 in/hr → High, where the 22 h route wins on lower average). Today's second Chicago route was 1,165 mi, against 1,213 mi on 12-16.
 - 2026-12-17 · 10.3 · opus: `docs/decisions.md`, a 14-row summary plus Chose / Other options / Why / Trade-off for routing, weather, map, build, backend, hosting, deploys, heatmap, logic calls, UI and testing, sourced from the transcript and the repo. Items not weighed are marked "not evaluated in depth"; no personal or account details. README links both docs.
 - 2026-12-17 · 10.2–10.3 · opus + main: per the user, `docs/how-it-works.md` trimmed to about 960 words in 8 short sections (what we built, planning with the Chicago example, risk levels, load with the 42,000 → 77,000 lb and 45,000 lb max calculation, Unknown, ranking with the Seattle example, map and slider, limits). `docs/decisions.md` and `docs/walkthrough.md` removed; the README links only how-it-works. The user's Loom cheat sheet (`docs/loom-notes.md`) is kept local via `.git/info/exclude`. The first PR #11 review found two wording errors in `decisions.md`, now moot since the file is removed.
+- 2026-12-17 · 10.4 · sonnet + opus + main: the re-run PR #11 review found no issues (rules, facts against the code, links, privacy); the Phase 10 objective line was updated to match. Per the user, PR #11 is the final PR and is squash-merged once CI passes.
