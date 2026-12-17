@@ -83,6 +83,16 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 - [ ] 7.4 Measure the first-API-call cold start on the hosted app, with the warm-up call in place. Check: timings recorded. If the delay is still noticeable, it goes back to the user, since moving the API to Alwaysdata is their call.
 - [x] 7.5 A 5–10 min Loom walkthrough outline in `docs/walkthrough.md` for the user to record.
 
+## Phase 8 — UI refresh: dark dispatch console
+
+**Key objective:** a modern dark "dispatch console" look in which the map, heatmap and risk colours stand out, with styling and layout changes only.
+
+- [ ] 8.1 Theme: using the `frontend-design:frontend-design` skill, replace the road-sign theme in `frontend/src/index.css` with dark design tokens (colour, type scale, spacing, radii, elevation) and a modern free font (self-hosted or system). Risk colours stay colour-blind safe. Check: text, controls and risk chips pass WCAG AA contrast on the dark surfaces.
+- [ ] 8.2 Layout: a full-bleed map with floating translucent panels (trip form, routes and summaries, slider dock, legend) on desktop. On phones, panels stack or use a bottom sheet with no sideways scroll, and the slider dock stays sticky. Check: screenshots at 1440 px and 390 px.
+- [ ] 8.3 Map: a dark basemap (an OpenFreeMap dark style, or a dark recolour of the current one) with readable labels. Route lines, checkpoints, rest stops, truck markers, popups and the heatmap palette are retuned for dark, and attribution stays visible. Check: the heatmap reads clearly at 0, 24 and 48 h.
+- [ ] 8.4 Polish: subtle transitions (panel entry, route selection, loading states) that honour `prefers-reduced-motion`, with no layout shift and visible focus rings.
+- [ ] 8.5 No behaviour change: `make lint`, `make test` and `make e2e` pass, with only style-bound selectors updated. The slider drag still makes 0 requests and 0 long tasks with no React re-render of map data, and the keyboard path and skip links work. Check: a browser check on the PR preview at desktop and 390 px, with screenshots.
+
 ## Verification
 
 - `make test` and `make lint` pass, and CI is green on every phase PR; code-review findings are fixed and re-checked.
@@ -108,8 +118,8 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 - The interval (10/25/50 mi) is chosen by the user. ETAs are TomTom truck driving times plus the phase 2 rest breaks. Departure is limited to now through 7 days ahead.
 - Heatmap hour 0 is the departure hour. The heatmap uses the same rules and load as the checkpoints, on an evenly spaced grid so its colour reflects risk, not how dense the points are.
 - OpenFreeMap/OSM, TomTom and Open-Meteo (CC BY 4.0) attribution is shown on the map.
-- Correctness and clarity over extra features: build nothing beyond this file.
-- Each phase runs on its own branch, with a PR, code review and squash-merge, per the repo's CLAUDE.md. Confirm with the user before each deploy.
+- Correctness and clarity over extra features: build nothing beyond this file. Phase 8 changes styling and layout only: no new features, no paid fonts or services.
+- Each phase runs on its own branch, with a PR, code review and squash-merge, per the repo's CLAUDE.md. With Vercel's Git integration, a pushed branch gets a preview deploy and a merge into `release` deploys production, so confirm with the user before each merge.
 
 ## Results
 
@@ -125,3 +135,5 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 - 2026-12-17 · 6.3–6.4 checks · sonnet + opus: browser check passed (0 requests and 0 long tasks during drags; trucks hold through rests; keyboard and labels OK; popup fix OK). Fixed its findings: 390 px sideways overflow (route stats in a 2×2 column), slider sticky on phones, skip links with the slider before the map in Tab order, heatmap edge padding drawn only, copying the nearest point's levels (no extra fetches). 303 Vitest, 7 e2e.
 - 2026-12-17 · 7.1, 7.2, 7.5 · opus: `vercel.json` with Vercel Services (Beta): `web` is the Vite build, `api` is Django as one Python function, `/api/(.*)` is rewritten to it. Backend config moved to `pytest.toml`/`ruff.toml` so Vercel doesn't pip-install `pyproject.toml`. Production/preview force DEBUG off and require `DJANGO_SECRET_KEY`; `*.vercel.app` is allowed. `make prod-local` and `vercel dev --local` ran a live I-80 trip (plan about 4.7 s). README with a Mermaid diagram, and `docs/walkthrough.md`. 330 pytest, 303 Vitest, 7 e2e. Unconfirmed until the first deploy: Python 3.13 via the `.python-version` link.
 - 2026-12-17 · 7.3–7.4 (1st run) · sonnet: production (https://weather-truck-routing-rho.vercel.app/) loads with attribution and DEBUG off (plain 404), health about 0.4 s warm; every TomTom call (suggest, plan) returns 502 "TomTom is unavailable", so trips, heatmap, 390 px and cold-start checks were not run. The 502 hides TomTom's real status and nothing is logged, so the cause can't be seen from Vercel logs.
+- 2026-12-17 · 7.3 fix · opus: `api/views.py` `_trouble` logs each provider failure to stderr (`api` logger: error for TomTom/config, warning for no route/refused), and `providers/tomtom.py` adds TomTom's own error text (key and URLs redacted, 200 chars max), e.g. `ERROR api.views: ProviderError: TomTom answered HTTP 403: …`. `api/providers.py` strips the key, and a blank key counts as not configured. A local `make smoke` with the `.env` key passes (haiku), so the production 502 points at the Vercel env value. 350 pytest.
+- 2026-12-17 · phase 8 added · main: per the user, a styling-and-layout-only UI refresh in a dark dispatch-console look.
