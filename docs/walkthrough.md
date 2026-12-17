@@ -13,7 +13,7 @@ Each section below lists what to click (**Do**) and what to say (**Say**).
 
 ## Before recording
 
-- **Hosted app.** Open the hosted URL at a 1440 px wide window, 100% zoom. Load it once so the
+- **Hosted app.** Open https://weather-truck-routing-rho.vercel.app/ at a 1440 px wide window, 100% zoom. Load it once so the
   function is warm.
 - **Tabs.** Keep the GitHub repo, the README and DevTools ready in other tabs. In DevTools, open the
   Network tab filtered to Fetch/XHR, and the Performance panel.
@@ -157,8 +157,9 @@ Each section below lists what to click (**Do**) and what to say (**Say**).
 
 - **Hosting:** one Vercel project with two services. The CDN serves the React build, and `/api/*` is
   rewritten to Django.
-- **Cold start:** the page calls `/api/health` on load to wake the function. Cold start measured at
-  _[add the phase 7.4 timings]_.
+- **Cold start:** the page calls `/api/health` on load to wake the function. Measured on production: the
+  first call after 20 min idle took 1.7 s against 0.6–0.9 s warm, and a plan takes about 5.5 s,
+  mostly TomTom and Open-Meteo.
 - **Free-tier limits:**
   - Vercel Hobby and Open-Meteo's free API are non-commercial.
   - Open-Meteo limits per IP, so server-side checkpoint calls share Vercel's IPs. Throttled checkpoints
