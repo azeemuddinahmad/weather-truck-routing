@@ -19,7 +19,7 @@ interface TripFormProps {
   onPlan: (trip: TripRequest) => void
   busy: boolean // a plan is under way
   serverErrors?: Readonly<Record<string, string>> // the API's errors for the last trip sent
-  replan?: boolean // a trip is shown or on its way, so a new interval plans it again
+  replanOnInterval?: boolean // a trip is shown or on its way
   now?: () => Date
 }
 
@@ -28,7 +28,7 @@ export function TripForm({
   onPlan,
   busy,
   serverErrors = {},
-  replan = false,
+  replanOnInterval = false,
   now = () => new Date(),
 }: TripFormProps) {
   const [draft, setDraft] = useState<TripDraft>(() => ({
@@ -72,7 +72,7 @@ export function TripForm({
   function pickInterval(interval: TripDraft['interval']) {
     const next = { ...draft, interval }
     setDraft(next)
-    if (replan) plan(next)
+    if (replanOnInterval) plan(next)
   }
 
   function planExample(example: ExampleTrip) {

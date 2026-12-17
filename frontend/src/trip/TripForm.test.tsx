@@ -116,7 +116,7 @@ describe('TripForm', () => {
     fireEvent.change(screen.getByLabelText('Load (lb)'), {
       target: { value: '42000' },
     })
-    fireEvent.click(screen.getByRole('radio', { name: '50 mi' }))
+    pickInterval(50)
     submit()
 
     expect(onPlan).toHaveBeenCalledWith({
@@ -132,12 +132,7 @@ describe('TripForm', () => {
     const onPlan = vi.fn()
     render(<TripForm onPlan={onPlan} busy={false} now={now} />)
 
-    const examples = screen.getByRole('group', { name: 'Example trips' })
-    fireEvent.click(
-      within(examples).getByRole('button', {
-        name: /Salt Lake City.*Cheyenne/,
-      }),
-    )
+    planExample()
 
     expect(onPlan).toHaveBeenCalledWith({
       origin: { label: 'Salt Lake City, UT', lat: 40.7608, lon: -111.891 },
@@ -160,67 +155,6 @@ describe('TripForm', () => {
     within(examples)
       .getAllByRole('button')
       .forEach((button) => expect(button).toBeDisabled())
-  })
-
-  describe('interval change', () => {
-    const I80 = {
-      origin: { label: 'Salt Lake City, UT', lat: 40.7608, lon: -111.891 },
-      destination: { label: 'Cheyenne, WY', lat: 41.14, lon: -104.8202 },
-      departure: '2026-12-17T15:00:00.000Z',
-      load_lb: 42_000,
-    }
-
-    it('re-plans a shown trip with the current values', () => {
-      const onPlan = vi.fn()
-      render(<TripForm onPlan={onPlan} busy={false} now={now} replan />)
-      planExample()
-
-      pickInterval(10)
-
-      expect(onPlan).toHaveBeenCalledTimes(2)
-      expect(onPlan).toHaveBeenLastCalledWith({ ...I80, interval_mi: 10 })
-      expect(screen.getByRole('radio', { name: '10 mi' })).toBeChecked()
-    })
-
-    it('re-plans while a plan is under way, so the newest interval wins', () => {
-      const onPlan = vi.fn()
-      const { rerender } = render(
-        <TripForm onPlan={onPlan} busy={false} now={now} replan />,
-      )
-      planExample()
-      rerender(<TripForm onPlan={onPlan} busy now={now} replan />)
-
-      pickInterval(50)
-
-      expect(onPlan).toHaveBeenLastCalledWith({ ...I80, interval_mi: 50 })
-    })
-
-    it('sends nothing when no trip is shown', () => {
-      const onPlan = vi.fn()
-      render(<TripForm onPlan={onPlan} busy={false} now={now} />)
-
-      pickInterval(10)
-
-      expect(onPlan).not.toHaveBeenCalled()
-      expect(screen.getByRole('radio', { name: '10 mi' })).toBeChecked()
-      expect(screen.queryByText('Enter an origin.')).not.toBeInTheDocument()
-    })
-
-    it('shows the usual errors and sends nothing when the form is invalid', () => {
-      const onPlan = vi.fn()
-      render(<TripForm onPlan={onPlan} busy={false} now={now} replan />)
-      planExample()
-      fireEvent.change(screen.getByLabelText('Load (lb)'), {
-        target: { value: '' },
-      })
-
-      pickInterval(50)
-
-      expect(onPlan).toHaveBeenCalledTimes(1)
-      expect(screen.getByLabelText('Load (lb)')).toHaveAccessibleDescription(
-        'Enter the load in pounds.',
-      )
-    })
   })
 
   it("shows the server's errors on their fields", () => {
@@ -256,5 +190,60 @@ describe('TripForm', () => {
     expect(
       screen.queryByText("Departure can't be in the past."),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('TripForm interval change', () => {
+  it('re-plans a shown trip with the current values', () => {
+    const onPlan = vi.fn()
+    render(<TripForm onPlan={onPlan} busy={false} now={now} replanOnInterval />)
+    planExample()
+
+    pickInterval(10)
+
+    const [[first], [second]] = onPlan.mock.calls
+    expect(second).toEqual({ ...first, interval_mi: 10 })
+    expect(screen.getByRole('radio', { name: '10 mi' })).toBeChecked()
+  })
+
+  it('re-plans while a plan is under way, so the newest interval wins', () => {
+    const onPlan = vi.fn()
+    const { rerender } = render(
+      <TripForm onPlan={onPlan} busy={false} now={now} replanOnInterval />,
+    )
+    planExample()
+    rerender(<TripForm onPlan={onPlan} busy now={now} replanOnInterval />)
+
+    pickInterval(50)
+
+    const [[first], [second]] = onPlan.mock.calls
+    expect(second).toEqual({ ...first, interval_mi: 50 })
+  })
+
+  it('sends nothing when no trip is shown', () => {
+    const onPlan = vi.fn()
+    render(<TripForm onPlan={onPlan} busy={false} now={now} />)
+
+    pickInterval(10)
+
+    expect(onPlan).not.toHaveBeenCalled()
+    expect(screen.getByRole('radio', { name: '10 mi' })).toBeChecked()
+    expect(screen.queryByText('Enter an origin.')).not.toBeInTheDocument()
+  })
+
+  it('shows the usual errors and sends nothing when the form is invalid', () => {
+    const onPlan = vi.fn()
+    render(<TripForm onPlan={onPlan} busy={false} now={now} replanOnInterval />)
+    planExample()
+    fireEvent.change(screen.getByLabelText('Load (lb)'), {
+      target: { value: '' },
+    })
+
+    pickInterval(50)
+
+    expect(onPlan).toHaveBeenCalledTimes(1)
+    expect(screen.getByLabelText('Load (lb)')).toHaveAccessibleDescription(
+      'Enter the load in pounds.',
+    )
   })
 })

@@ -27,6 +27,7 @@ import { HeatmapLayer } from './HeatmapLayer'
 import {
   BASEMAP_STYLE,
   brightenLabels,
+  CHECKPOINT_DOT,
   checkpointLayer,
   FALLBACK_STYLE,
   LAYER,
@@ -42,9 +43,8 @@ import { TruckMarkers } from './TruckMarkers'
 const CONTINENTAL_US = { longitude: -98.6, latitude: 39.8, zoom: 3.4 }
 const FIT_DURATION_MS = 900
 const INTERACTIVE_LAYERS = [LAYER.otherRoutesHit, LAYER.checkpoints]
-// Hangs a rest badge below the road, clear of a checkpoint dot about a mile away and of the
-// trucks, which stand above it.
-const REST_PIN_DROP_PX = 14
+// Hangs rest badges below the road, clear of the trucks above and a checkpoint dot a mile off.
+const REST_PIN_DROP_PX = CHECKPOINT_DOT.maxRadius + CHECKPOINT_DOT.stroke + 4
 const NO_ROUTES: PlannedRoute[] = []
 // The basemap style credits OpenFreeMap and OpenStreetMap itself.
 const ATTRIBUTION = [
