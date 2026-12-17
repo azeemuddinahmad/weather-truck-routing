@@ -1,31 +1,85 @@
-/* ── Tokens ── */
+/* ── Tokens: a night dispatch console over a near-black map ── */
 :root {
-  --font: 'Overpass', system-ui, 'Segoe UI', Roboto, sans-serif;
-  --ink: #1b2430; /* asphalt */
-  --ink-soft: #4b5867;
-  --ink-faint: #6f7b89;
-  --paper: #ffffff;
-  --panel: #f2f4f6;
-  --line: #d9dee5;
-  --sign-green: #0d5c3a; /* interstate guide sign */
-  --route-blue: #1d4f91; /* the selected route, on the map and in the panel */
-  --route-grey: #7d8794; /* the other routes */
-  --notice-bg: #e8eef6;
-  --warning-bg: #fff1cc;
-  --warning-ink: #5c4300;
-  --error-bg: #fbe9e7;
-  --error-ink: #8a1c13;
-  --radius-sign: 10px;
-  --radius-card: 6px;
-  --radius-control: 4px;
+  /* Surfaces */
+  --night: #0b1017; /* the page, and behind the map */
+  /* Floating glass over the map, opaque enough that --text-3 on a hovered card keeps AA over the heatmap. */
+  --panel: rgb(16 22 31 / 95%);
+  --panel-solid: #121923; /* popovers, popups and phone panels */
+  --surface: rgb(255 255 255 / 4.5%); /* cards inside a panel */
+  --surface-hover: rgb(255 255 255 / 8%);
+  --field: #0a0f16;
+  --line: rgb(160 180 205 / 14%);
+  --line-strong: #5f6f85; /* control borders: 3:1 or more on the panel, even over the heatmap */
+  --line-hover: rgb(160 180 205 / 28%);
+
+  /* Ink */
+  --text: #e7edf4;
+  --text-2: #a8b4c3;
+  --text-3: #8d9aab;
+  --signal: #7cc4ff; /* selection and focus, like the selected route's glow */
+  --signal-soft: #cfe8ff;
+  --signal-wash: rgb(124 196 255 / 14%);
+  --signal-edge: rgb(
+    124 196 255 / 55%
+  ); /* borders of selected and hovered controls */
+  --signal-glow: #4ea8ff; /* the selected route's glow, on the map and its card */
+  --on-light: #0a1018; /* text on signal, risk colours and light tags */
+  --warning-ink: #ffd47a;
+  --warning-wash: rgb(255 212 122 / 11%);
+  --error-ink: #ff9e9e;
+  --error-wash: rgb(255 110 110 / 12%);
+
+  /* Type: Archivo, widened for headings and the forecast time */
+  --font: 'Archivo Variable', 'Archivo fallback', system-ui, sans-serif;
+  --text-xs: 0.75rem; /* 11.25 px */
+  --text-sm: 0.8667rem; /* 13 px */
+  --text-md: 1rem; /* 15 px */
+  --text-lg: 1.2rem; /* 18 px */
+  --text-xl: 1.44rem; /* 21.6 px */
+  --wide: 115%;
+
+  /* Space and layout; fitPadding.ts mirrors --sheet-w, --gap, --ctrl, --dock-h and --dock-bottom. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --gap: 16px;
+  --sheet-w: 392px;
+  --ctrl: 30px; /* a map control button */
+  --dock-h: 92px;
+  --dock-bottom: 44px; /* clear of the attribution line */
+
+  /* Radii run with hierarchy: panel, card, control, chip. */
+  --radius-panel: 18px;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --radius-chip: 999px;
+
+  /* Elevation */
+  --shadow-panel:
+    0 24px 48px -16px rgb(0 0 0 / 65%), 0 2px 6px rgb(0 0 0 / 35%);
+  --shadow-pop: 0 12px 32px rgb(0 0 0 / 55%);
+  --glass: blur(16px) saturate(140%);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   font-family: var(--font);
   font-size: 15px;
   line-height: 1.45;
-  color: var(--ink);
-  background: var(--panel);
-  color-scheme: light;
+  color: var(--text);
+  background: var(--night);
+  color-scheme: dark;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Arial sized to Archivo's widths and metrics, measured in Chrome, so text barely moves on the swap. */
+@font-face {
+  font-family: 'Archivo fallback';
+  src: local('Arial'), local('Helvetica Neue'), local('Helvetica');
+  size-adjust: 98.3%;
+  ascent-override: 89.3%;
+  descent-override: 21.4%;
+  line-gap-override: 0%;
 }
 
 *,
@@ -62,100 +116,7 @@ input {
   color: inherit;
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-:focus-visible {
-  outline: 2px solid var(--route-blue);
-  outline-offset: 2px;
-}
-
-/* ── Layout: the trip sheet beside a full-height map, the forecast bar docked under it ── */
-.app {
-  display: grid;
-  grid-template-columns: minmax(340px, 412px) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-areas:
-    'sheet map'
-    'sheet forecast';
-  height: 100dvh;
-}
-
-.sheet {
-  grid-area: sheet;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 20px 20px 32px;
-  overflow-y: auto;
-  border-right: 1px solid var(--line);
-  background: var(--panel);
-}
-
-.map-pane {
-  grid-area: map;
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  background: #e9ecef;
-  container-type: inline-size; /* the map's overlays fit its width */
-}
-
-.map-pane__placeholder {
-  width: 100%;
-  height: 100%;
-}
-
-.forecast-dock {
-  grid-area: forecast;
-  min-width: 0;
-  container-type: inline-size; /* the forecast bar stacks when narrow */
-}
-
-@media (max-width: 760px) {
-  /* A column, so no content can widen the page, and the forecast bar can stick to the top. */
-  .app {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-  }
-
-  .map-pane {
-    order: -2;
-    flex: none;
-    height: 52dvh;
-  }
-
-  .forecast-dock {
-    order: -1;
-    position: sticky;
-    top: 0;
-    z-index: 10;
-    box-shadow: 0 2px 8px rgb(27 36 48 / 14%);
-  }
-
-  .sheet {
-    overflow: visible;
-    border-right: 0;
-  }
-
-  /* Fields the keyboard moves to scroll clear of the stuck forecast bar. */
-  html {
-    scroll-padding-top: 9rem;
-  }
-}
-
-/* Skip links stay out of sight until the keyboard reaches them. */
-.skip-links {
-  position: absolute;
-}
-
+.visually-hidden,
 .skip-link:not(:focus) {
   position: absolute;
   width: 1px;
@@ -165,41 +126,179 @@ input {
   white-space: nowrap;
 }
 
+:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+/* ── Layout: a full-bleed map, the trip sheet and forecast dock floating over it ── */
+.app {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--night);
+}
+
+.map-pane {
+  position: absolute;
+  inset: 0;
+  background: #0f141b;
+  container-type: inline-size; /* the map's overlays fit its width */
+}
+
+.map-pane__placeholder {
+  width: 100%;
+  height: 100%;
+}
+
+/* As tall as its panels, so the map takes clicks below them; it scrolls once they outgrow the screen. */
+.sheet {
+  position: absolute;
+  z-index: 2;
+  top: var(--gap);
+  left: var(--gap);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: var(--sheet-w);
+  max-height: calc(100% - 2 * var(--gap));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-panel);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-hover) transparent;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: var(--glass);
+  animation: rise-in 480ms var(--ease-out) both;
+}
+
+.sheet__results {
+  animation-delay: 70ms;
+}
+
+.forecast-dock {
+  position: absolute;
+  z-index: 2;
+  right: var(--gap);
+  bottom: var(--dock-bottom);
+  left: calc(var(--sheet-w) + 2 * var(--gap));
+  min-width: 0;
+  container-type: inline-size; /* the forecast bar stacks when narrow */
+  animation: rise-in 420ms var(--ease-out) both;
+}
+
+/* Below 1201 px the dock stacks into two rows and rises above an attribution of up to 3 lines. */
+@media (max-width: 1200px) {
+  :root {
+    --dock-h: 132px;
+    --dock-bottom: 80px;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (max-width: 760px) {
+  /* A column, so no content can widen the page, and the forecast bar can stick to the top. */
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .map-pane {
+    position: relative;
+    inset: auto;
+    order: -2;
+    flex: none;
+    height: 52dvh;
+  }
+
+  .forecast-dock {
+    position: sticky;
+    top: 0;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    order: -1;
+    z-index: 10;
+  }
+
+  .sheet {
+    position: static;
+    width: auto;
+    max-height: none;
+    padding: 10px;
+    overflow: visible;
+    border-radius: 0;
+  }
+
+  .panel {
+    padding: 14px;
+    background: var(--panel-solid);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  /* Fields the keyboard moves to scroll clear of the stuck forecast bar. */
+  html {
+    scroll-padding-top: 9rem;
+  }
+}
+
+/* Skip links stay out of sight, as .visually-hidden, until the keyboard reaches them. */
+.skip-links {
+  position: absolute;
+}
+
 .skip-link:focus {
   position: fixed;
-  top: 12px;
-  left: 12px;
+  top: var(--space-3);
+  left: var(--space-3);
   z-index: 20;
-  padding: 8px 14px;
+  padding: var(--space-2) 14px;
   border-radius: var(--radius-control);
-  background: var(--route-blue);
-  color: #fff;
-  font-weight: 600;
+  background: var(--signal);
+  color: var(--on-light);
+  font-weight: 650;
   text-decoration: none;
-  box-shadow: 0 2px 8px rgb(27 36 48 / 30%);
+  box-shadow: var(--shadow-pop);
 }
 
-/* ── Masthead: a guide sign ── */
-.sign {
-  padding: 14px 18px 12px;
-  border-radius: var(--radius-sign);
-  background: var(--sign-green);
-  color: #fff;
-  outline: 2px solid #fff;
-  outline-offset: -6px;
+/* ── Masthead ── */
+.masthead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
-.sign h1 {
-  font-size: 1.45rem;
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: 0.005em;
+.masthead__title {
+  font-size: var(--text-lg);
+  font-weight: 720;
+  font-stretch: var(--wide);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
 }
 
 .masthead__lede {
-  margin-top: 10px;
-  color: var(--ink-soft);
-  font-size: 0.93rem;
+  color: var(--text-2);
+  font-size: var(--text-sm);
 }
 
 /* ── Trip form ── */
@@ -211,23 +310,24 @@ input {
 
 .trip-form__row {
   display: grid;
-  grid-template-columns: 1fr 128px;
-  gap: 12px;
+  grid-template-columns: 1fr 112px; /* leaves a phone's date and time field room for AM/PM */
+  gap: var(--space-3);
 }
 
 .field {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
 
 .field > label,
-.segmented legend {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--ink-soft);
+.segmented legend,
+.examples__label {
+  font-size: var(--text-sm);
+  font-weight: 560;
+  color: var(--text-2);
 }
 
 .field input[type='text'],
@@ -235,21 +335,26 @@ input {
 .field input[type='datetime-local'] {
   width: 100%;
   height: 40px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
-  background: var(--paper);
+  background: var(--field);
   font-variant-numeric: tabular-nums;
+  transition: border-color 150ms ease;
+}
+
+.field input::placeholder {
+  color: var(--text-3);
 }
 
 .field input:hover {
-  border-color: #b9c1cb;
+  border-color: #7d8ca3;
 }
 
 .field input:focus-visible {
-  outline: 2px solid var(--route-blue);
-  outline-offset: -1px;
-  border-color: var(--route-blue);
+  outline: 2px solid var(--signal);
+  outline-offset: 1px;
+  border-color: var(--signal);
 }
 
 .field input[aria-invalid='true'] {
@@ -258,7 +363,7 @@ input {
 
 .field__error,
 .field__hint {
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .field__error {
@@ -266,39 +371,40 @@ input {
 }
 
 .field__hint {
-  color: var(--ink-faint);
+  color: var(--text-3);
 }
 
 /* Place suggestions */
 .place-field__popover,
 .place-field__note:not(:empty) {
   position: absolute;
-  top: calc(100% - 2px);
+  top: calc(100% + 4px);
   right: 0;
   left: 0;
   z-index: 5;
-  padding: 4px;
-  border: 1px solid var(--line);
+  padding: var(--space-1);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
-  background: var(--paper);
-  box-shadow: 0 6px 18px rgb(27 36 48 / 14%);
+  background: var(--panel-solid);
+  box-shadow: var(--shadow-pop);
 }
 
 .place-field__popover [role='option'] {
-  padding: 7px 8px;
-  border-radius: 3px;
+  padding: 7px var(--space-2);
+  border-radius: 5px;
   cursor: pointer;
 }
 
 .place-field__popover [role='option']:hover,
 .place-field__popover [aria-selected='true'] {
-  background: var(--notice-bg);
+  background: var(--signal-wash);
+  color: var(--signal-soft);
 }
 
 .place-field__note:not(:empty) {
-  padding: 8px 10px;
-  color: var(--ink-faint);
-  font-size: 0.85rem;
+  padding: var(--space-2) 10px;
+  color: var(--text-2);
+  font-size: var(--text-sm);
 }
 
 /* Checkpoint interval */
@@ -308,25 +414,22 @@ input {
 }
 
 .segmented legend {
-  margin-bottom: 4px;
+  margin-bottom: 6px;
   padding: 0;
 }
 
 .segmented__options {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  border: 1px solid var(--line);
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
-  background: var(--paper);
-  overflow: hidden;
+  background: var(--field);
 }
 
 .segmented__option {
   position: relative;
-}
-
-.segmented__option + .segmented__option {
-  border-left: 1px solid var(--line);
 }
 
 .segmented__option input {
@@ -336,21 +439,31 @@ input {
 
 .segmented__option span {
   display: block;
-  padding: 8px 0 6px;
+  padding: 6px 0;
+  border-radius: 5px;
+  color: var(--text-2);
   text-align: center;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.segmented__option span:hover {
+  color: var(--text);
 }
 
 .segmented__option input:checked + span {
-  background: var(--ink);
-  color: #fff;
-  font-weight: 600;
+  background: var(--signal-wash);
+  color: var(--signal-soft);
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1px var(--signal-edge);
 }
 
 .segmented__option input:focus-visible + span {
-  outline: 2px solid var(--route-blue);
-  outline-offset: -3px;
+  outline: 2px solid var(--signal);
+  outline-offset: 1px;
 }
 
 /* Buttons */
@@ -358,17 +471,25 @@ input {
   height: 44px;
   border: 0;
   border-radius: var(--radius-control);
-  font-weight: 800;
+  font-weight: 700;
+  font-stretch: var(--wide);
   cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    transform 150ms ease;
 }
 
 .button--primary {
-  background: var(--route-blue);
-  color: #fff;
+  background: var(--signal);
+  color: var(--on-light);
 }
 
 .button--primary:hover:not(:disabled) {
-  background: #163d72;
+  background: #a6d7ff;
+}
+
+.button--primary:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .button:disabled {
@@ -385,25 +506,26 @@ input {
 
 .examples__label {
   width: 100%;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--ink-soft);
 }
 
 .example {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding: 6px 10px 5px;
+  padding: 7px 11px;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
-  background: var(--paper);
+  background: var(--surface);
   text-align: left;
   cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
 }
 
 .example:hover:not(:disabled) {
-  border-color: var(--route-blue);
+  border-color: var(--signal-edge);
+  background: var(--surface-hover);
 }
 
 .example:disabled {
@@ -412,56 +534,56 @@ input {
 }
 
 .example__route {
-  font-size: 0.86rem;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: 620;
 }
 
 .example__detail {
-  font-size: 0.76rem;
-  color: var(--ink-faint);
+  font-size: var(--text-xs);
+  color: var(--text-3);
 }
 
 /* ── Route panel ── */
-.sheet__results {
-  border-top: 1px solid var(--line);
-  padding-top: 18px;
-}
-
 .route-panel {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .route-panel h2 {
-  font-size: 1.15rem;
-  font-weight: 800;
+  font-size: var(--text-lg);
+  font-weight: 720;
+  font-stretch: var(--wide);
+  line-height: 1.2;
 }
 
 .route-panel__trip,
 .route-panel__intro {
-  color: var(--ink-soft);
-  font-size: 0.88rem;
+  color: var(--text-2);
+  font-size: var(--text-sm);
 }
 
 .route-panel__loading {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  color: var(--ink-soft);
+  gap: var(--space-3);
+  color: var(--text-2);
+  font-size: var(--text-sm);
 }
 
+/* A beam of signal light sweeps the track while the routes are planned. */
 .progress {
   display: block;
-  height: 4px;
+  height: 3px;
   border-radius: 2px;
   background: linear-gradient(
       90deg,
       transparent 0 30%,
-      var(--route-blue) 30% 70%,
+      var(--signal) 30% 70%,
       transparent 70%
     )
-    0 0 / 200% 100% var(--line);
+    0 0 / 200% 100% rgb(160 180 205 / 16%);
+  box-shadow: 0 0 12px rgb(124 196 255 / 35%);
   animation: progress 1.4s linear infinite;
 }
 
@@ -476,28 +598,34 @@ input {
 }
 
 .route-panel__error {
-  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) 14px;
+  border: 1px solid rgb(255 110 110 / 30%);
   border-radius: var(--radius-card);
-  background: var(--error-bg);
-  color: var(--error-ink);
+  background: var(--error-wash);
+  font-size: var(--text-sm);
 }
 
 .route-panel__error-title {
-  font-weight: 800;
+  color: var(--error-ink);
+  font-weight: 700;
 }
 
 .callout {
-  padding: 9px 12px;
+  padding: 9px var(--space-3);
   border-radius: var(--radius-control);
-  font-size: 0.86rem;
+  font-size: var(--text-sm);
 }
 
 .callout--notice {
-  background: var(--notice-bg);
+  background: var(--signal-wash);
+  color: var(--signal-soft);
 }
 
 .callout--warning {
-  background: var(--warning-bg);
+  background: var(--warning-wash);
   color: var(--warning-ink);
 }
 
@@ -507,28 +635,44 @@ input {
   gap: 10px;
 }
 
-/* Route card */
+/* Route card: the selected one lights up in signal blue, like its line on the map. */
 .route-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px 14px 14px;
+  gap: var(--space-3);
+  padding: 14px;
   border: 1px solid var(--line);
-  border-left: 4px solid transparent;
   border-radius: var(--radius-card);
-  background: var(--paper);
+  background: var(--surface);
   cursor: pointer;
+  container-type: inline-size;
+  animation: rise-in 360ms var(--ease-out) both;
+  transition:
+    border-color 180ms var(--ease-out),
+    background-color 180ms var(--ease-out),
+    box-shadow 180ms var(--ease-out);
+}
+
+.route-card:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.route-card:nth-child(3) {
+  animation-delay: 120ms;
 }
 
 .route-card:hover {
-  border-color: #b9c1cb;
-  border-left-color: transparent;
+  border-color: var(--line-hover);
+  background: var(--surface-hover);
 }
 
 .route-card--selected,
 .route-card--selected:hover {
-  border-color: var(--line);
-  border-left-color: var(--route-blue);
+  border-color: var(--signal-edge);
+  background: rgb(124 196 255 / 7%);
+  box-shadow:
+    inset 3px 0 0 var(--signal),
+    0 10px 28px -14px var(--signal-glow);
 }
 
 .route-card__head {
@@ -542,59 +686,66 @@ input {
   cursor: pointer;
 }
 
+.route-card__head:focus-visible {
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
 .route-card__rank {
   display: grid;
   place-items: center;
   width: 26px;
   height: 26px;
-  border: 2px solid var(--ink);
+  border: 1.5px solid var(--line-strong);
   border-radius: 50%;
-  font-weight: 800;
-  font-size: 0.9rem;
+  color: var(--text-2);
+  font-weight: 700;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
   line-height: 1;
-  padding-top: 2px;
+  transition:
+    background-color 180ms var(--ease-out),
+    border-color 180ms var(--ease-out),
+    color 180ms var(--ease-out);
 }
 
 .route-card--selected .route-card__rank {
-  border-color: var(--route-blue);
-  background: var(--route-blue);
-  color: #fff;
+  border-color: var(--signal);
+  background: var(--signal);
+  color: var(--on-light);
 }
 
 .route-card__name {
-  font-weight: 800;
-  font-size: 1.05rem;
+  font-weight: 700;
+  font-size: var(--text-md);
+  font-stretch: var(--wide);
 }
 
 .badge {
   margin-left: auto;
-  padding: 3px 8px 1px;
-  border-radius: 3px;
-  background: var(--sign-green);
-  color: #fff;
-  font-size: 0.76rem;
-  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: var(--radius-chip);
+  background: var(--text);
+  color: var(--on-light);
+  font-size: var(--text-xs);
+  font-weight: 650;
 }
 
 .route-card__reason {
-  margin-top: -6px;
-  font-size: 0.86rem;
-  color: var(--sign-green);
-  font-weight: 600;
+  margin-top: -4px;
+  font-size: var(--text-sm);
+  color: var(--signal-soft);
+  font-weight: 560;
 }
 
 .stats {
   display: grid;
   grid-template-columns: repeat(4, auto);
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
-/* Four stats fit a laptop's card; a phone's narrower card takes them two by two. */
-.route-card {
-  container-type: inline-size;
-}
-
+/* Four stats fit a wide card; the sheet's and a phone's narrower cards take them two by two. */
 @container (max-width: 335px) {
   .stats:not(.stats--risk) {
     grid-template-columns: repeat(2, auto);
@@ -611,26 +762,26 @@ input {
 }
 
 .stat dt {
-  font-size: 0.76rem;
-  color: var(--ink-faint);
+  font-size: var(--text-xs);
+  color: var(--text-3);
 }
 
 .stat dd {
-  font-weight: 600;
+  font-weight: 620;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .stat--unknown dd {
-  color: var(--ink-soft);
+  color: var(--text-2);
 }
 
 /* Risk strip: the route laid flat, mile 0 on the left */
 .risk-strip__bar {
   position: relative;
-  height: 14px;
-  border-radius: 3px;
-  background: var(--line);
+  height: 12px;
+  border-radius: 6px;
+  background: rgb(160 180 205 / 12%);
   overflow: hidden;
 }
 
@@ -643,7 +794,7 @@ input {
 .risk-strip__run--unknown {
   background-image: repeating-linear-gradient(
     135deg,
-    rgb(255 255 255 / 55%) 0 3px,
+    rgb(11 16 23 / 50%) 0 3px,
     transparent 3px 6px
   );
 }
@@ -654,24 +805,26 @@ input {
   bottom: 0;
   width: 3px;
   margin-left: -1.5px;
-  background: var(--ink);
-  box-shadow: 0 0 0 1px #fff;
+  background: var(--text);
+  box-shadow: 0 0 0 1px var(--night);
 }
 
 .risk-strip__scale {
   display: flex;
   justify-content: space-between;
-  margin-top: 3px;
-  font-size: 0.74rem;
-  color: var(--ink-faint);
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
 
-/* Miles at each level */
+/* Miles at each level: columns as wide as their words, so "1,006 mi" stays on one line. */
 .level-miles {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, auto));
+  justify-content: space-between;
+  column-gap: var(--space-1);
+  row-gap: 6px;
 }
 
 .level-miles__item {
@@ -681,43 +834,176 @@ input {
   align-items: center;
 }
 
-.level-miles__item--none {
-  opacity: 0.42;
-}
-
 .level-miles__label {
-  font-size: 0.72rem;
-  color: var(--ink-soft);
+  font-size: var(--text-xs);
+  color: var(--text-2);
   white-space: nowrap;
 }
 
 .level-miles__value {
   grid-column: 2;
-  font-weight: 600;
-  font-size: 0.86rem;
+  font-weight: 620;
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@container (max-width: 290px) {
+  .level-miles {
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+    column-gap: var(--space-5);
+  }
+}
+
+/* Levels with no miles step back by weight and swatch; --text-2 keeps AA even over the heatmap. */
+.level-miles__item--none :is(.level-miles__label, .level-miles__value) {
+  color: var(--text-2);
+  font-weight: 400;
+}
+
+.level-miles__item--none .swatch {
+  opacity: 0.35;
 }
 
 .swatch {
   display: inline-block;
   width: 9px;
   height: 9px;
-  border-radius: 2px;
+  border-radius: 3px;
 }
 
 .swatch--round {
   border-radius: 50%;
-  box-shadow: 0 0 0 1.5px #fff;
 }
 
-/* ── Map overlays ── */
-.maplibregl-map {
+/* ── Map: controls, overlays and popups, restyled for the dark map ── */
+
+/* MapLibre's own CSS loads later with the map, so these rules lead with .map-pane to win. */
+.map-pane .maplibregl-map {
   isolation: isolate; /* truck pins' z-index stays under the legend and notices */
   font-family: var(--font);
 }
 
-.maplibregl-popup {
+.map-pane .maplibregl-ctrl-top-right .maplibregl-ctrl {
+  margin: var(--gap) var(--gap) 0 0;
+}
+
+.map-pane .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
+  margin: 0 var(--gap) 10px 0;
+}
+
+.map-pane .maplibregl-ctrl-group:not(:empty) {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  box-shadow: var(--shadow-pop);
+  backdrop-filter: var(--glass);
+}
+
+.map-pane .maplibregl-ctrl-group button {
+  width: var(--ctrl);
+  height: var(--ctrl);
+}
+
+.map-pane .maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--line);
+}
+
+/* MapLibre draws its zoom icons dark; inverting the icon alone leaves the button's focus ring alone. */
+.map-pane .maplibregl-ctrl-icon {
+  filter: invert(0.92);
+}
+
+/* MapLibre's "i" button, drawn light: a filter on the button would invert its focus ring too. */
+.map-pane .maplibregl-ctrl-attrib-button {
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='%23e7edf4' fill-rule='evenodd' viewBox='0 0 20 20'%3E%3Cpath d='M4 10a6 6 0 1 0 12 0 6 6 0 1 0-12 0m5-3a1 1 0 1 0 2 0 1 1 0 1 0-2 0m0 3a1 1 0 1 1 2 0v3a1 1 0 1 1-2 0'/%3E%3C/svg%3E");
+}
+
+.map-pane .maplibregl-ctrl-attrib-button:focus-visible {
+  box-shadow: 0 0 0 2px var(--signal);
+}
+
+.map-pane .maplibregl-ctrl button:not(:disabled):hover {
+  background-color: var(--surface-hover);
+}
+
+.map-pane .maplibregl-ctrl-group button:focus:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--signal);
+}
+
+/* Wide maps keep the attribution clear of the sheet; it wraps below about 1100 px. */
+.map-pane .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  box-sizing: border-box;
+  max-width: calc(100cqw - var(--sheet-w) - 3 * var(--gap));
+  background-color: rgb(11 16 23 / 78%);
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  backdrop-filter: var(--glass);
+}
+
+.map-pane .maplibregl-ctrl-attrib a {
+  color: var(--text);
+}
+
+.map-pane
+  .maplibregl-ctrl-attrib.maplibregl-compact-show
+  .maplibregl-ctrl-attrib-button {
+  background-color: transparent;
+}
+
+.map-pane .maplibregl-popup {
   z-index: 3; /* above the truck pins */
+}
+
+.map-pane .maplibregl-popup-content {
+  padding: var(--space-3) 14px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--panel-solid);
+  box-shadow: var(--shadow-pop);
+}
+
+/* The popup's tip takes the popup's colour on whichever side it sits. */
+.map-pane
+  :is(
+    .maplibregl-popup-anchor-top,
+    .maplibregl-popup-anchor-top-left,
+    .maplibregl-popup-anchor-top-right
+  )
+  .maplibregl-popup-tip {
+  border-bottom-color: var(--panel-solid);
+}
+
+.map-pane
+  :is(
+    .maplibregl-popup-anchor-bottom,
+    .maplibregl-popup-anchor-bottom-left,
+    .maplibregl-popup-anchor-bottom-right
+  )
+  .maplibregl-popup-tip {
+  border-top-color: var(--panel-solid);
+}
+
+.map-pane .maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--panel-solid);
+}
+
+.map-pane .maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--panel-solid);
+}
+
+.map-pane .maplibregl-popup-close-button {
+  padding: 0 8px;
+  border-radius: 0 var(--radius-card) 0 var(--radius-control);
+  color: var(--text-2);
+  font-size: 18px;
+}
+
+.map-pane .maplibregl-popup-close-button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
 }
 
 /* Wide maps place the notice and legend in their own corners; narrow ones stack them. */
@@ -727,24 +1013,31 @@ input {
 
 .risk-legend {
   position: absolute;
-  bottom: 12px;
-  left: 12px;
-  padding: 8px 10px;
+  top: calc(
+    var(--gap) + 2 * var(--ctrl) + 12px
+  ); /* under the zoom buttons and their borders */
+  right: var(--gap);
+  padding: 10px var(--space-3);
+  border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  background: rgb(255 255 255 / 92%);
-  box-shadow: 0 1px 4px rgb(27 36 48 / 18%);
-  font-size: 0.78rem;
+  background: var(--panel);
+  box-shadow: var(--shadow-pop);
+  backdrop-filter: var(--glass);
+  font-size: var(--text-xs);
+  animation: rise-in 420ms var(--ease-out) both;
 }
 
 .risk-legend__title {
-  font-weight: 600;
-  color: var(--ink-soft);
+  margin-bottom: 6px;
+  color: var(--text-2);
+  font-weight: 620;
 }
 
 .risk-legend ul {
   display: grid;
   grid-template-columns: repeat(2, auto);
   column-gap: 14px;
+  row-gap: 3px;
 }
 
 .risk-legend li {
@@ -753,56 +1046,65 @@ input {
   gap: 6px;
 }
 
-.maplibregl-popup-content {
-  padding: 12px 14px 10px;
-  border-radius: var(--radius-card);
-  box-shadow: 0 4px 16px rgb(27 36 48 / 20%);
-}
-
-.maplibregl-popup-close-button {
-  font-size: 18px;
-  padding: 0 6px;
+/* Map notice: the street map or the map itself failed */
+.map-notice {
+  position: absolute;
+  z-index: 1; /* above the legend, which follows it */
+  top: var(--gap);
+  right: calc(var(--ctrl) + 2 * var(--gap)); /* clear of the zoom buttons */
+  left: calc(var(--sheet-w) + 2 * var(--gap));
+  max-width: 440px;
+  padding: 10px 14px;
+  border: 1px solid rgb(255 212 122 / 35%);
+  border-radius: var(--radius-control);
+  background: rgb(40 33 16 / 94%);
+  color: var(--warning-ink);
+  font-size: var(--text-sm);
+  box-shadow: var(--shadow-pop);
 }
 
 .map-popup {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 200px;
   font-family: var(--font);
-  font-size: 0.85rem;
-  color: var(--ink);
+  font-size: var(--text-sm);
+  color: var(--text);
 }
 
 .map-popup__head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
-  padding-right: 16px;
+  padding-right: 18px;
 }
 
 .map-popup h3 {
-  font-size: 1rem;
-  font-weight: 800;
+  font-size: var(--text-md);
+  font-weight: 720;
+  font-stretch: var(--wide);
 }
 
+/* A level chip is its risk colour, with dark text that passes AA on every level. */
 .level-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-weight: 600;
+  padding: 1px 9px;
+  border-radius: var(--radius-chip);
+  color: var(--on-light);
+  font-size: var(--text-xs);
+  font-weight: 700;
 }
 
 .map-popup__reason {
-  color: var(--ink-soft);
+  color: var(--text-2);
 }
 
 .map-popup__readings {
   display: grid;
   grid-template-columns: auto 1fr;
-  column-gap: 12px;
-  row-gap: 1px;
-  padding-top: 6px;
+  column-gap: var(--space-3);
+  row-gap: 2px;
+  padding-top: var(--space-2);
   border-top: 1px solid var(--line);
 }
 
@@ -811,11 +1113,11 @@ input {
 }
 
 .map-popup__readings dt {
-  color: var(--ink-faint);
+  color: var(--text-3);
 }
 
 .map-popup__readings dd {
-  font-weight: 600;
+  font-weight: 620;
   font-variant-numeric: tabular-nums;
 }
 
@@ -825,35 +1127,20 @@ input {
   width: 22px;
   height: 22px;
   padding: 0;
-  border: 2px solid #fff;
-  border-radius: 5px;
-  background: var(--ink);
-  box-shadow: 0 1px 3px rgb(27 36 48 / 35%);
+  border: 2px solid var(--text);
+  border-radius: 6px;
+  background: var(--night);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 60%);
   cursor: pointer;
 }
 
 .rest-marker svg {
   width: 12px;
   height: 12px;
-  fill: #fff;
+  fill: var(--text);
 }
 
-/* Map notice: the street map or the map itself failed */
-.map-notice {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  right: 52px; /* clear of the zoom buttons */
-  max-width: 420px;
-  padding: 9px 12px;
-  border-radius: var(--radius-control);
-  background: var(--warning-bg);
-  color: var(--warning-ink);
-  font-size: 0.86rem;
-  box-shadow: 0 1px 4px rgb(27 36 48 / 18%);
-}
-
-/* Truck pins: a badge with a tip on the road, in the route's colour */
+/* Truck pins: a badge with a tip on the road; the selected route's truck glows signal blue. */
 .truck-pin {
   pointer-events: none; /* clicks reach the checkpoints and routes beneath */
 }
@@ -864,10 +1151,10 @@ input {
   place-items: center;
   width: 28px;
   height: 22px;
-  border: 2px solid #fff;
+  border: 2px solid rgb(231 237 244 / 85%);
   border-radius: 6px;
-  background: var(--route-grey);
-  box-shadow: 0 1px 3px rgb(27 36 48 / 40%);
+  background: #536175;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 60%);
 }
 
 .truck-marker::after {
@@ -877,16 +1164,10 @@ input {
   left: 50%;
   width: 8px;
   height: 8px;
-  border-right: 2px solid #fff;
-  border-bottom: 2px solid #fff;
+  border-right: inherit;
+  border-bottom: inherit;
   background: inherit;
   transform: translateX(-50%) rotate(45deg);
-}
-
-.truck-marker--selected {
-  width: 32px;
-  height: 25px;
-  background: var(--route-blue);
 }
 
 .truck-marker svg {
@@ -894,37 +1175,58 @@ input {
   z-index: 1;
   width: 16px;
   height: 12px;
-  fill: #fff;
+  fill: var(--text);
 }
 
-/* ── Forecast bar: the slider that moves the weather and trucks ── */
+.truck-marker--selected {
+  width: 32px;
+  height: 25px;
+  border-color: #fff;
+  background: var(--signal);
+  box-shadow:
+    0 0 0 4px rgb(124 196 255 / 28%),
+    0 4px 12px rgb(0 0 0 / 60%);
+}
+
+.truck-marker--selected svg {
+  fill: var(--on-light);
+}
+
+/* ── Forecast dock: the slider that moves the weather and trucks ── */
 .forecast {
   display: grid;
-  grid-template-columns: minmax(150px, auto) minmax(0, 1fr) minmax(176px, auto);
+  grid-template-columns: minmax(176px, auto) minmax(0, 1fr) minmax(160px, auto);
   align-items: center;
-  column-gap: 24px;
-  padding: 10px 18px 8px;
-  border-top: 1px solid var(--line);
-  background: var(--paper);
+  column-gap: 28px;
+  min-height: var(--dock-h);
+  padding: var(--space-3) 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: var(--glass);
 }
 
 .forecast__label {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--ink-soft);
+  font-size: var(--text-xs);
+  font-weight: 560;
+  color: var(--text-2);
 }
 
+/* The forecast time is the console's headline; fixed-width figures keep it still as the slider moves. */
 .forecast__time {
-  font-size: 1.05rem;
-  font-weight: 800;
-  line-height: 1.2;
+  font-size: var(--text-xl);
+  font-weight: 760;
+  font-stretch: var(--wide);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .forecast__elapsed {
-  font-size: 0.8rem;
-  color: var(--ink-faint);
+  font-size: var(--text-sm);
+  color: var(--signal-soft);
   font-variant-numeric: tabular-nums;
 }
 
@@ -933,7 +1235,7 @@ input {
   min-width: 0;
 }
 
-/* The trip so far fills the track in route blue, up to the thumb's centre. */
+/* The trip so far fills the track in signal blue, up to the thumb's centre. */
 .forecast__slider {
   display: block;
   width: 100%;
@@ -945,35 +1247,37 @@ input {
 }
 
 .forecast__slider::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: 3px;
+  height: 4px;
+  border-radius: 2px;
   background: linear-gradient(
     to right,
-    var(--route-blue)
+    var(--signal)
       calc(var(--thumb) / 2 + var(--progress) * (100% - var(--thumb))),
-    var(--line) 0
+    rgb(160 180 205 / 22%) 0
   );
 }
 
 .forecast__slider::-moz-range-track {
-  height: 6px;
-  border-radius: 3px;
+  height: 4px;
+  border-radius: 2px;
   background: linear-gradient(
     to right,
-    var(--route-blue)
+    var(--signal)
       calc(var(--thumb) / 2 + var(--progress) * (100% - var(--thumb))),
-    var(--line) 0
+    rgb(160 180 205 / 22%) 0
   );
 }
 
 .forecast__slider::-webkit-slider-thumb {
   width: var(--thumb);
   height: var(--thumb);
-  margin-top: calc(3px - var(--thumb) / 2);
-  border: 3px solid var(--route-blue);
+  margin-top: calc(2px - var(--thumb) / 2);
+  border: 3px solid var(--signal);
   border-radius: 50%;
-  background: var(--paper);
-  box-shadow: 0 1px 3px rgb(27 36 48 / 30%);
+  background: var(--night);
+  box-shadow:
+    0 0 0 6px rgb(124 196 255 / 18%),
+    0 2px 8px rgb(0 0 0 / 60%);
   appearance: none;
 }
 
@@ -981,10 +1285,12 @@ input {
   box-sizing: border-box;
   width: var(--thumb);
   height: var(--thumb);
-  border: 3px solid var(--route-blue);
+  border: 3px solid var(--signal);
   border-radius: 50%;
-  background: var(--paper);
-  box-shadow: 0 1px 3px rgb(27 36 48 / 30%);
+  background: var(--night);
+  box-shadow:
+    0 0 0 6px rgb(124 196 255 / 18%),
+    0 2px 8px rgb(0 0 0 / 60%);
 }
 
 .forecast__slider:focus-visible {
@@ -992,22 +1298,22 @@ input {
 }
 
 .forecast__slider:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid var(--route-blue);
-  outline-offset: 2px;
+  outline: 2px solid var(--signal-soft);
+  outline-offset: 3px;
 }
 
 .forecast__slider:focus-visible::-moz-range-thumb {
-  outline: 2px solid var(--route-blue);
-  outline-offset: 2px;
+  outline: 2px solid var(--signal-soft);
+  outline-offset: 3px;
 }
 
 /* Hour labels sit under the thumb's centre at their time. */
 .forecast__ticks {
   position: relative;
   height: 1.2rem;
-  margin-top: 2px;
-  font-size: 0.74rem;
-  color: var(--ink-faint);
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--text-3);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -1027,8 +1333,8 @@ input {
 }
 
 .forecast__status {
-  font-size: 0.82rem;
-  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  color: var(--text-2);
 }
 
 .forecast__status:empty {
@@ -1036,43 +1342,44 @@ input {
 }
 
 .forecast__status--unavailable {
-  padding: 5px 9px;
+  padding: 6px 10px;
   border-radius: var(--radius-control);
-  background: var(--warning-bg);
+  background: var(--warning-wash);
   color: var(--warning-ink);
 }
 
 .heatmap-key {
   display: grid;
-  gap: 3px;
-  font-size: 0.74rem;
-  color: var(--ink-soft);
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--text-2);
 }
 
 .heatmap-key__title {
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: 620;
 }
 
 .heatmap-key__ramp {
   height: 8px;
-  border-radius: 2px;
+  border-radius: 4px;
 }
 
 .heatmap-key__ends {
   display: flex;
   justify-content: space-between;
-  color: var(--ink-faint);
+  color: var(--text-3);
 }
 
-@container (max-width: 640px) {
+/* 760 px is the dock's width on a 1200 px screen, where the dock's height and lift change too. */
+@container (max-width: 760px) {
   .forecast {
-    grid-template-columns: 1fr minmax(132px, auto);
+    grid-template-columns: minmax(0, 1fr) minmax(112px, auto);
     grid-template-areas:
       'readout weather'
       'timeline timeline';
-    row-gap: 8px;
-    padding: 10px 16px 6px;
+    column-gap: var(--space-4);
+    row-gap: var(--space-2);
+    padding: 10px var(--space-4) 6px;
   }
 
   .forecast__readout {
@@ -1087,33 +1394,73 @@ input {
     grid-area: timeline;
   }
 
+  /* Sized to the dock, so "Wed 12:00 AM GMT+10" fits a 360 px phone; it clips rather than widen the page. */
+  .forecast__time {
+    overflow: hidden;
+    font-size: clamp(var(--text-sm), 4.3cqi, var(--text-xl));
+    font-stretch: 100%;
+    text-overflow: ellipsis;
+  }
+
   .forecast__tick--minor {
     display: none;
+  }
+}
+
+/* On phones nothing floats over the map, and the forecast bar sticks to the top under it. */
+@media (max-width: 760px) {
+  .forecast {
+    min-height: 0;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    /* Opaque, so the form scrolling under it doesn't show through, and with no blur to redraw. */
+    background: var(--panel-solid);
+    backdrop-filter: none;
+    box-shadow: 0 10px 24px -10px rgb(0 0 0 / 75%);
   }
 
   /* MapLibre opens its attribution expanded; keep the notice and key clear of it, up top. */
   .map-overlays {
     position: absolute;
-    top: 12px;
-    right: 52px; /* clear of the zoom buttons */
-    left: 12px;
+    top: var(--space-3);
+    right: calc(
+      var(--ctrl) + 2 * var(--space-3)
+    ); /* clear of the zoom buttons */
+    left: var(--space-3);
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
+    gap: var(--space-2);
     pointer-events: none;
   }
 
   .map-overlays > * {
     position: static;
+    max-width: 100%;
     pointer-events: auto;
+  }
+
+  .map-pane .maplibregl-ctrl-top-right .maplibregl-ctrl {
+    margin: var(--space-3) var(--space-3) 0 0;
+  }
+
+  .map-pane .maplibregl-ctrl.maplibregl-ctrl-attrib {
+    max-width: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
   .progress {
-    animation: none;
-    background: var(--route-blue);
+    background: var(--signal);
     opacity: 0.5;
   }
 }

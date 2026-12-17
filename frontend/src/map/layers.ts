@@ -2,14 +2,15 @@
 import type {
   ExpressionSpecification,
   FilterSpecification,
+  Map as MapLibreMap,
   StyleSpecification,
 } from 'maplibre-gl'
 import type { LayerProps } from 'react-map-gl/maplibre'
 import { RISK_LEVELS } from '../risk/rules'
 import { riskColor } from '../risk/scale'
 
-// BASEMAP_STYLE is OpenFreeMap's muted Positron, so the risk colours stand out.
-export const BASEMAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
+// BASEMAP_STYLE is OpenFreeMap's near-black Dark, so the heatmap and risk colours stand out.
+export const BASEMAP_STYLE = 'https://tiles.openfreemap.org/styles/dark'
 // FALLBACK_STYLE is a plain background, so routes still draw if the street map can't load.
 export const FALLBACK_STYLE: StyleSpecification = {
   version: 8,
@@ -18,13 +19,16 @@ export const FALLBACK_STYLE: StyleSpecification = {
     {
       id: 'background',
       type: 'background',
-      paint: { 'background-color': '#e9ecef' },
+      paint: { 'background-color': '#0f141b' },
     },
   ],
 }
-const SELECTED_ROUTE_COLOR = '#1d4f91' // interstate-shield blue
-const OTHER_ROUTE_COLOR = '#7d8794'
-const CASING_COLOR = '#ffffff'
+// BASEMAP_LABEL_COLOR lifts Dark's place names from 3.4:1 to 6.8:1 on its land, still dimmer than the data.
+export const BASEMAP_LABEL_COLOR = '#8f9aa6'
+const SELECTED_ROUTE_COLOR = '#eef7ff' // a lit road, brighter than any risk colour
+const SELECTED_GLOW_COLOR = '#4ea8ff' // index.css's --signal-glow, as on the selected card
+const OTHER_ROUTE_COLOR = '#74839a'
+const CASING_COLOR = '#06090d' // dark, so lines and dots lift off the heatmap
 
 // SOURCE names the map's own data sources; any other belongs to the street map.
 export const SOURCE = {
@@ -43,6 +47,17 @@ export const LAYER = {
   selectedRoute: 'route-selected',
   checkpoints: 'checkpoints',
 } as const
+
+// brightenLabels recolours the street map's place names, Dark's `place_*` symbol layers, once it
+// loads; a text colour on any other layer type would be a style error, read as a failed basemap.
+export function brightenLabels(
+  map: Pick<MapLibreMap, 'getLayersOrder' | 'getLayer' | 'setPaintProperty'>,
+) {
+  for (const id of map.getLayersOrder()) {
+    if (id.startsWith('place_') && map.getLayer(id)?.type === 'symbol')
+      map.setPaintProperty(id, 'text-color', BASEMAP_LABEL_COLOR)
+  }
+}
 
 // RISK_COLOR colours a feature by its `level` property with the risk scale.
 // A spread can't satisfy the match tuple's type, hence the cast.
@@ -93,21 +108,27 @@ export function routeLayers(selected: number | null): LayerProps[] {
       type: 'line',
       filter: others,
       layout: ROUND,
-      paint: { 'line-color': OTHER_ROUTE_COLOR, 'line-width': 4 },
+      paint: { 'line-color': OTHER_ROUTE_COLOR, 'line-width': 3.5 },
     },
     {
+      // On the dark map the selected route's casing is a soft glow.
       id: LAYER.selectedRouteCasing,
       type: 'line',
       filter: chosen,
       layout: ROUND,
-      paint: { 'line-color': CASING_COLOR, 'line-width': 10 },
+      paint: {
+        'line-color': SELECTED_GLOW_COLOR,
+        'line-width': 14,
+        'line-blur': 7,
+        'line-opacity': 0.7,
+      },
     },
     {
       id: LAYER.selectedRoute,
       type: 'line',
       filter: chosen,
       layout: ROUND,
-      paint: { 'line-color': SELECTED_ROUTE_COLOR, 'line-width': 6 },
+      paint: { 'line-color': SELECTED_ROUTE_COLOR, 'line-width': 4.5 },
     },
   ]
 }

@@ -22,14 +22,14 @@ export const HEATMAP_WEIGHTS: Readonly<Record<RiskLevel, number>> = {
   unknown: 0,
 }
 
-// Calm Low is a light wash, so the stretches that matter stand out.
+// On the dark map calm Low is a quiet green band and the rest glow, so the stretches that matter stand out.
 const ALPHA: Readonly<Partial<Record<RiskLevel, number>>> = {
   low: 0.4,
   moderate: 0.7,
 }
-const RISK_ALPHA = 0.85
+const RISK_ALPHA = 0.9
 const BAND = 0.04 // half-width of each level's flat colour band, in density
-const OPACITY = 0.8
+const OPACITY = 0.85
 const SCORED = RISK_LEVELS.filter((level) => level !== 'unknown')
 
 const RADIUS_SPACINGS = 1.5 // wide enough to blend the lattice, narrow enough to keep a lone point's level

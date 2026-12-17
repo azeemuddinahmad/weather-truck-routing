@@ -199,6 +199,13 @@ describe('HEATMAP_COLOR', () => {
   }
   const rgbOf = (hex: string) =>
     [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')
+  // bandAlpha is the alpha a level's colour band holds on the map.
+  const bandAlpha = (level: RiskLevel) => {
+    const band = stops.find(
+      ([density]) => Math.abs(density - HEATMAP_WEIGHTS[level]) <= 0.05,
+    )
+    return Number(/, ([\d.]+)\)$/.exec(band?.[1] ?? '')?.[1])
+  }
 
   it('ramps over the heatmap density', () => {
     expect(op).toBe('interpolate')
@@ -229,6 +236,14 @@ describe('HEATMAP_COLOR', () => {
           new RegExp(`^rgba\\(${rgbOf(riskColor(level))}, 0?\\.\\d+\\)$`),
         )
       }
+    }
+  })
+
+  it('shows calm Low as a visible band that every higher level clearly outshines', () => {
+    // Fainter than this, Low's green all but vanishes on the near-black basemap.
+    expect(bandAlpha('low')).toBeGreaterThanOrEqual(0.4)
+    for (const level of ['moderate', 'high', 'severe', 'no_travel'] as const) {
+      expect(bandAlpha(level)).toBeGreaterThanOrEqual(bandAlpha('low') + 0.2)
     }
   })
 })

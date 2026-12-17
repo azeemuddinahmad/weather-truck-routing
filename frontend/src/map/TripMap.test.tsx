@@ -7,10 +7,11 @@ import type { HeatmapPoint } from '../heatmap/corridorHeatmap'
 import type { HeatmapState } from '../heatmap/useCorridorHeatmap'
 import { RISK_LEVELS } from '../risk/rules'
 import { planOf, restStopAt, routeOf, threeRoutes } from '../test/plan'
+import { fitPadding } from './fitPadding'
 import { checkpointPoints, routeLines, routesBounds } from './geojson'
 import { padCorridor } from './heatmapPadding'
 import { heatmapFeatures, heatmapWeight } from './heatmapStyle'
-import { BASEMAP_STYLE, LAYER } from './layers'
+import { BASEMAP_LABEL_COLOR, BASEMAP_STYLE, LAYER } from './layers'
 import TripMap from './TripMap'
 
 type LonLat = [number, number]
@@ -26,6 +27,12 @@ const fake = vi.hoisted(() => ({
   renders: 0, // times the map component rendered
   autoLoad: true, // whether the map loads as soon as it mounts
   onLoad: undefined as (() => void) | undefined, // loads the map when autoLoad is off
+  instance: () => ({
+    getLayersOrder: () => fake.styleLayers.map(({ id }) => id),
+    getLayer: (id: string) =>
+      fake.styleLayers.find((layer) => layer.id === id) ?? { id },
+    setPaintProperty: fake.setPaintProperty,
+  }), // the MapLibre map behind the component
   styleLayers: [] as { id: string; type: string }[], // the basemap's layers
 }))
 
@@ -39,10 +46,10 @@ vi.mock('react-map-gl/maplibre', () => ({
   }: {
     children: ReactNode
     ref: Ref<unknown>
-    onLoad?: () => void
+    onLoad?: (event: { target: unknown }) => void
   }) {
     fake.map = props
-    fake.onLoad = onLoad
+    fake.onLoad = () => onLoad?.({ target: fake.instance() })
     fake.renders++
     useImperativeHandle(ref, () => ({
       fitBounds: fake.fitBounds,
@@ -54,20 +61,11 @@ vi.mock('react-map-gl/maplibre', () => ({
       getContainer: () => ({ clientWidth: 800, clientHeight: 600 }),
     }))
     useEffect(() => {
-      if (fake.autoLoad) onLoad?.()
+      if (fake.autoLoad) onLoad?.({ target: fake.instance() })
     }, [onLoad])
     return <div data-testid="map">{children}</div>
   },
-  useMap: () => ({
-    current: {
-      getMap: () => ({
-        getLayersOrder: () => fake.styleLayers.map(({ id }) => id),
-        getLayer: (id: string) =>
-          fake.styleLayers.find((layer) => layer.id === id) ?? { id },
-        setPaintProperty: fake.setPaintProperty,
-      }),
-    },
-  }),
+  useMap: () => ({ current: { getMap: fake.instance } }),
   Source({
     id,
     data,
@@ -222,6 +220,18 @@ describe('TripMap', () => {
     )
   })
 
+  it('fits the routes clear of the panels floating over the map', () => {
+    render(
+      <TripMap plan={threeRoutes()} selected={1} onSelectRoute={vi.fn()} />,
+    )
+
+    // The stand-in map is 800 px wide, so the trip sheet and forecast dock float over it.
+    expect(fake.fitBounds).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ padding: fitPadding(800) }),
+    )
+  })
+
   it('selects another route when its line is clicked', () => {
     const onSelectRoute = vi.fn()
     render(
@@ -358,8 +368,25 @@ describe('TripMap', () => {
     expect(attribution).toContain('TomTom')
     expect(attribution).toContain('Open-Meteo')
     expect(attribution).toContain('CC BY 4.0')
-    expect(fake.map.mapStyle).toBe(
-      'https://tiles.openfreemap.org/styles/positron',
+    expect(fake.map.mapStyle).toBe('https://tiles.openfreemap.org/styles/dark')
+  })
+
+  it("lifts the street map's place names once it loads, so they read on the dark map", () => {
+    fake.styleLayers = [
+      { id: 'water', type: 'fill' },
+      { id: 'place_city', type: 'symbol' },
+    ]
+    render(<TripMap plan={null} selected={null} onSelectRoute={vi.fn()} />)
+
+    expect(fake.setPaintProperty).toHaveBeenCalledWith(
+      'place_city',
+      'text-color',
+      BASEMAP_LABEL_COLOR,
+    )
+    expect(fake.setPaintProperty).not.toHaveBeenCalledWith(
+      'water',
+      expect.anything(),
+      expect.anything(),
     )
   })
 
@@ -374,6 +401,24 @@ describe('TripMap', () => {
     expect(screen.getByRole('dialog')).toHaveAttribute(
       'data-anchor',
       'bottom-right',
+    )
+  })
+
+  it('opens a popup toward the open map, away from the trip sheet floating over its left side', () => {
+    // Mile 25 is at x 516 of the 800 px map: right of its middle, left of the uncovered part's.
+    const route = routeOf(0, {
+      levels: ['low', 'low', 'low'],
+      start: [-128.75, 40.76],
+    })
+    render(
+      <TripMap plan={planOf([route])} selected={0} onSelectRoute={vi.fn()} />,
+    )
+
+    clickMap(LAYER.checkpoints, { route: 0, checkpoint: 1 })
+
+    expect(screen.getByRole('dialog')).toHaveAttribute(
+      'data-anchor',
+      'bottom-left',
     )
   })
 })

@@ -320,7 +320,7 @@ why.
     shared server cache of its results, so nothing from TomTom is cached.
 - **[Open-Meteo](https://open-meteo.com/)**: hourly forecasts in mph and inches, under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- **[OpenFreeMap](https://openfreemap.org/)**: the Positron basemap, built on OpenMapTiles and
+- **[OpenFreeMap](https://openfreemap.org/)**: the Dark basemap, built on OpenMapTiles and
   © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 
 The map's attribution control credits all of them: "Routes © TomTom", "Weather Open-Meteo (CC BY

@@ -11,7 +11,7 @@ import { useTripPlan } from './trip/useTripPlan'
 // MapLibre is most of the bundle, so the form can render before it loads.
 const TripMap = lazy(() => import('./map/TripMap'))
 
-// App lays out the trip sheet beside the map and keeps the selected route in step.
+// App floats the trip sheet and forecast dock over the map and keeps the selected route in step.
 // The forecast slider drives the map through the plan's clock, never through App's state.
 function App() {
   const [state, plan] = useTripPlan()
@@ -50,23 +50,23 @@ function App() {
             </a>
           </nav>
         )}
-        <header className="masthead">
-          <div className="sign">
-            <h1>Weather-aware truck routing</h1>
-          </div>
-          <p className="masthead__lede">
-            Compare up to 3 truck routes by the wind, rain and snow forecast for
-            the hour you reach each stretch of road.
-          </p>
-        </header>
-        <TripForm
-          onPlan={plan}
-          busy={state.status === 'loading'}
-          serverErrors={
-            state.status === 'failed' ? state.error.fieldErrors : undefined
-          }
-        />
-        <div className="sheet__results">
+        <div className="panel">
+          <header className="masthead">
+            <h1 className="masthead__title">Weather-aware truck routing</h1>
+            <p className="masthead__lede">
+              Compare up to 3 truck routes by the wind, rain and snow forecast
+              for the hour you reach each stretch of road.
+            </p>
+          </header>
+          <TripForm
+            onPlan={plan}
+            busy={state.status === 'loading'}
+            serverErrors={
+              state.status === 'failed' ? state.error.fieldErrors : undefined
+            }
+          />
+        </div>
+        <div className="panel sheet__results">
           <RoutePanel state={state} selected={selected} onSelect={select} />
         </div>
       </section>
