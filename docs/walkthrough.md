@@ -1,4 +1,4 @@
-# Loom walkthrough outline (about 9 min)
+# Loom walkthrough outline (5:45, under the 6 min limit)
 
 Grading weights:
 
@@ -9,164 +9,134 @@ Grading weights:
 | 15%    | Code quality                                   |
 | 5%     | Docs and walkthrough                           |
 
-Each section below lists what to click (**Do**) and what to say (**Say**).
+Each section lists what to click (**Do**) and what to say (**Say**). Each heading's end time is the
+cue to move on; keep a timer in view.
 
 ## Before recording
 
-- **Hosted app.** Open https://weather-truck-routing-rho.vercel.app/ at a 1440 px wide window, 100% zoom. Load it once so the
-  function is warm.
-- **Tabs.** Keep the GitHub repo, the README and DevTools ready in other tabs. In DevTools, open the
-  Network tab filtered to Fetch/XHR, and the Performance panel.
-- **Check the weather.** Weather is live, so plan **Salt Lake City → Cheyenne** once and check that the
-  I-80 route shows a coloured checkpoint.
-  - If it's calm today, lead with **Seattle → Boise** (mountain passes) instead.
-  - Explain the load rule from `shared/risk-golden-cases.json`. The phase 5 check recorded
-    `Wind 39 mph + 42,000 lb → Severe` at mile 350 on I-80.
+- **Tabs.** Open https://weather-truck-routing-rho.vercel.app/ in a 1440 px wide window at 100% zoom,
+  with DevTools in its own window: the Network panel filtered to Fetch/XHR, and the Performance panel.
+  Keep the GitHub repo and the README in other tabs.
+- **Weather is live.** On a calm day every checkpoint is Low, which is correct. The panel then shows
+  "Calm forecast: every checkpoint is Low at the truck's ETA, so routes are ranked by trip time."
+  Show that note in the logic section.
+- **Re-plan just before recording** to find real risk. Click an example trip, change **Departure**,
+  then press **Plan routes**. Demo windows found on 2026-12-17:
+  - **Seattle → Boise** (Mountain passes, 30,000 lb, every 10 mi), departing 2026-12-18 17:00 UTC
+    (22:00 on a GMT+5 clock): Snoqualmie snow 1.24 in/hr gives **High** at mile 50, and every route
+    has 20 High miles. The recommended route also has a break and a 10 h off-duty rest.
+  - **Salt Lake City → Cheyenne** (Windy I-80, 42,000 lb, every 25 mi), departing 2026-12-18
+    18:00 UTC: **Moderate** wind near Cheyenne.
+- **Forecasts shift.** After any plan, drag the slider across 0–48 h and look for an orange (High) or
+  red (Severe) patch on a route. Set a departure (up to 7 days ahead) that brings the truck there at
+  that hour. This works on any date: the heatmap shows where and when the risk is.
+- Pick a trip whose selected route has a rest stop (its **Total** is longer than its **Driving**).
+  Leave it on screen: the recording starts from it.
 
-## 0:00–0:45 · What it is
+## 0:00–0:30 · What it is
 
-**Do:** show the empty page.
+**Do:** show the page with the demo trip in the form and on the map.
 
 **Say:**
 
-- A driver enters origin, destination, departure, load weight and a checkpoint interval.
+- A driver enters origin, destination, departure, load weight and how often to check the weather.
 - The app compares up to 3 TomTom truck routes by the wind, rain and snow forecast at the hour the
-  truck reaches each stretch of road. It recommends the safest route and explains why.
-- Stack: React + MapLibre on Vercel's CDN, Django + DRF as a Vercel Python function. TomTom for routing,
-  Open-Meteo for weather. All of it costs $0 with no card.
+  truck reaches each stretch of road. It recommends the safest and says why.
+- React + MapLibre and Django + DRF on Vercel, with TomTom and Open-Meteo, all at $0 with no card.
 
-## 0:45–2:45 · Plan the windy I-80 trip (logic, 40%)
-
-**Do:**
-
-1. Click the example **Salt Lake City → Cheyenne** (Windy I-80, 42,000 lb).
-2. Point at the 3 route cards and the **Recommended** badge with its reason.
-3. Select the I-80 route card. Click its Severe (red) or High checkpoint to open the popup.
-4. Point at the route card's risk strip and its miles per level.
-
-**Say:**
-
-- Checkpoints sit every 25 mi plus the destination. Each ETA is TomTom's truck driving time plus rest
-  breaks.
-- Each checkpoint uses the forecast hour that ends at or after its ETA.
-- **The risk rules:**
-  - The level is the worst of wind, rain and snow.
-  - Wind is sustained speed; gusts are shown but not classified.
-  - The load rules raise wind: over 40,000 lb at 35–45 mph is Severe, and over 30,000 lb at
-    45–55 mph is No Travel.
-  - The popup's reason names the deciding condition and whether a load rule raised it.
-- **Load versus truck weight:** risk uses the cargo alone. TomTom gets the cargo plus a 35,000 lb empty
-  truck, and the load is capped at 45,000 lb to stay within 80,000 lb gross.
-- **Scoring:** a segment counts at the worse of its two ends. The average risk is mile-weighted,
-  Low = 0 to No Travel = 4. Unknown miles never count as Low.
-- **The ranking order:**
-  1. fewest No Travel miles;
-  2. fewest Severe miles;
-  3. fewest High miles;
-  4. lowest average risk;
-  5. shortest total trip time.
-
-  Routes with Unknown weather rank last. The reason names the criterion that decided.
-
-## 2:45–3:45 · Rest stops on a long haul (logic)
+## 0:30–2:15 · Plan a risky trip (logic, 40%)
 
 **Do:**
 
-1. Click **Chicago → Denver** (long haul, about 1,000 mi).
-2. Point at the arrival time, then click the rest-stop marker (the pause icon) on the selected route.
+1. Press **Plan routes** to plan it live (about 5 s).
+2. On **Route 1**, point at the **Recommended** badge and its reason, the risk strip, the miles per
+   level, **Average risk**, and **Driving** against **Total**.
+3. Click a coloured checkpoint (orange is High) to open its popup: ETA, wind, gust, rain, snow,
+   level, reason. Only the selected route's checkpoints show; pick another card if Route 1 has none.
+4. Under **Check the weather every**, pick **25 mi**. The trip re-plans by itself.
+5. On a calm day, point at the "Calm forecast" note instead of step 3.
 
 **Say:**
 
-- **Simplified hours-of-service:** a 30-min break after 8 h of driving. Driving stops at 11 h, or 14 h
-  on duty, then 10 h off.
-- The popup shows where the rest is and when it starts and ends.
-- Later checkpoints' ETAs, and so their forecast hours, include the rests. That is why the total time
-  is longer than the driving time.
-- **Measured:** the live plan returned 3 routes (1,006, 1,213 and 1,338 mi) in about 5 s, with a
-  150-point corridor grid.
+- While it plans: TomTom routes a truck weighing the load plus a 35,000 lb empty truck. Checkpoints
+  sit every 10, 25 or 50 mi plus the destination.
+- Each ETA is TomTom's truck driving time plus rest breaks: 30 min after 8 h of driving, and 10 h off
+  after 11 h of driving or 14 h on duty. Total minus Driving is that rest. Each checkpoint uses the
+  forecast hour that ends at or after its ETA.
+- The level is the worst of sustained wind, rain and snow; gusts are shown but not classified. The
+  reason names the deciding reading.
+- Load rules raise wind: over 40,000 lb at 35–<45 mph is Severe, over 30,000 lb at 45–<55 mph is No
+  Travel. The reason then names the load, e.g. `Wind 38 mph + 42,000 lb → Severe`.
+- Each segment counts at the worse of its two ends. Routes rank by fewest No Travel, then Severe, then
+  High miles, then the lowest mile-weighted average risk, then the shortest trip. Routes with Unknown
+  weather rank last. The reason names the criterion that decided.
+- The interval change re-plans with the current form, and a newer plan always wins.
+- When every checkpoint is Low, the panel says so, and the routes are ranked by trip time.
 
-## 3:45–5:45 · Heatmap and slider (UI and performance, 40%)
+## 2:15–3:30 · Heatmap and slider (UI and performance, 40%)
 
 **Do:**
 
-1. Drag the forecast slider slowly across 0–48 h. Watch the corridor heatmap change hour by hour and
-   the trucks move.
-2. Point out that a truck holds still during a rest.
-3. Use the arrow keys (1 h) and Shift + arrow (15 min) on the slider.
-4. In DevTools, show the Network panel while dragging: it stays empty. Optionally record a
-   Performance trace of the drag.
+1. Drag **Weather and trucks at** slowly across 0–48 h. The heatmap changes hour by hour, and a
+   truck moves along each route.
+2. Drag through a rest: that route's truck holds still until the rest ends.
+3. Clear the Network panel and drag: it stays empty. Record a short drag in the Performance panel:
+   no long tasks.
+4. Click a rest stop's pause badge (**Where**, **Starts**, **Ends**), then the checkpoint beside it.
 
 **Say:**
 
-- **The grid:** heatmap points form an evenly spaced grid along the corridor, at most 150 points. The
-  colour therefore reflects risk, not how dense the points are.
-- **Weather fetch:** the browser fetches 0–48 h of weather for those points in at most 3 Open-Meteo
-  requests, after the routes are on screen. It classifies every point and hour with the same rules,
-  served by `/api/risk-rules`.
-- **What a slider step does:** each step changes only the heatmap layer's paint property and the truck
-  markers. There are no network calls and no React re-renders of map data, and updates are throttled
-  to animation frames.
-- **Measured on the production build:** 0 network requests and 0 long tasks while dragging.
-- Unknown weather shows as a gap. If Open-Meteo refuses, the page says "Heatmap temporarily
-  unavailable" and the routes keep working.
+- The heatmap is an evenly spaced grid along the corridor, at most 150 points, so its colour shows
+  risk, not how dense the points are.
+- After the routes render, the browser fetches 0–48 h for those points from Open-Meteo in at most 3
+  requests. It classifies every point and hour with the same rules, served by `/api/risk-rules`.
+- A slider step changes only the heatmap's paint property and the truck positions, once per animation
+  frame. There are no network calls and no React re-renders of map data.
+- Measured on production: 0 requests and 0 long tasks while dragging.
+- Rest badges hang below the road on a stem, so a checkpoint beside one stays visible and clickable,
+  and the trucks stay on top.
 
-## 5:45–6:30 · Responsive and accessible (UI)
+## 3:30–4:00 · Phone layout and keyboard
 
 **Do:**
 
-1. Switch DevTools to a 390 px phone width: the form, route cards and sticky slider all fit.
-2. Tab from the top of the page: the skip links reach the routes and the slider before the map.
+1. Switch DevTools to a 390 px phone width: the form, route cards and sticky forecast dock fit with
+   no sideways scroll. Switch back.
+2. Press Tab from the top of the page: **Skip to routes** and **Skip to forecast time** come first.
+   On the slider, the arrow keys move 1 h.
+
+**Say:** every field is labelled, and the slider announces its time and how long after departure it
+is.
+
+## 4:00–5:00 · Code quality (15%)
+
+**Do:** on GitHub, open `backend/domain/`, then `backend/domain/risk.py` (`RISK_RULES`),
+`shared/risk-golden-cases.json` and `.github/workflows/ci.yml`.
 
 **Say:**
 
-- Fields are labelled, and the slider announces its time and hours after departure.
-- Attribution for TomTom, Open-Meteo (CC BY 4.0) and OpenFreeMap/OpenStreetMap is on the map.
+- Domain first: `domain/` holds the pure rules, with no I/O. `providers/` wraps TomTom and
+  Open-Meteo, `trips/` plans, and `api/` serves.
+- One rules table drives both classifiers. 44 shared golden cases run in pytest and Vitest, so the
+  server and the heatmap agree.
+- Built test-first: 350 pytest and 324 Vitest tests cover every threshold and weight edge, schedule
+  rule and ranking criterion, with no network. 4 Playwright tests (7 runs) drive the production build
+  at laptop and phone widths.
+- CI runs lint, tests and e2e on every PR. Each phase was its own reviewed, squash-merged PR.
+- Provider errors are logged on the server with the key and URLs redacted; the browser never sees
+  the key.
 
-## 6:30–8:15 · Code quality (15%)
+## 5:00–5:45 · Architecture, hosting and docs (5%)
 
-**Do:** show the repo tree, then open these:
-
-- `backend/domain/risk.py`, the rules table;
-- `shared/risk-golden-cases.json`;
-- `.github/workflows/ci.yml`;
-- the `Makefile` (`make help`).
-
-**Say:**
-
-- **Backend layers:**
-  - `domain/` is pure logic: risk, schedule, scoring, ranking and corridor grid.
-  - `providers/` holds the TomTom and Open-Meteo clients.
-  - `trips/` is the planner.
-  - `api/` holds the DRF endpoints.
-- **One rules table** drives both classifiers. 44 golden cases run in pytest and in Vitest, so the
-  server and browser always agree.
-- **Tests:** 330 backend tests cover every threshold and weight edge, schedule rule and ranking
-  criterion, with recorded provider fixtures and no network. There are 303 frontend tests, and 4
-  Playwright end-to-end tests at laptop and phone widths.
-- **CI:** GitHub Actions runs lint, tests and e2e on every PR. Each phase was its own PR with a code
-  review before a squash-merge.
-- **Server-side caching:** the TomTom key never leaves the server. Open-Meteo responses are cached
-  1 h; TomTom's terms don't allow caching its results.
-
-## 8:15–9:00 · Architecture, hosting and docs (5%)
-
-**Do:** scroll the README: the Mermaid diagram, the rules section and "Hosting for $0". Show
-`vercel.json`.
+**Do:** scroll the README's Mermaid diagram and "Hosting for $0", then show `vercel.json`.
 
 **Say:**
 
-- **Hosting:** one Vercel project with two services. The CDN serves the React build, and `/api/*` is
-  rewritten to Django.
-- **Cold start:** the page calls `/api/health` on load to wake the function. Measured on production: the
-  first call after 20 min idle took 1.7 s against 0.6–0.9 s warm, and a plan takes about 5.5 s,
-  mostly TomTom and Open-Meteo.
-- **Free-tier limits:**
-  - Vercel Hobby and Open-Meteo's free API are non-commercial.
-  - Open-Meteo limits per IP, so server-side checkpoint calls share Vercel's IPs. Throttled checkpoints
-    show as Unknown with a notice.
-  - TomTom's free tier has monthly quotas.
-- **Limitations** are listed in the README:
-  - simplified rest rules;
-  - wind, rain and snow only;
-  - a 48 h heatmap;
-  - a per-instance cache.
+- One Vercel project, two services: the CDN serves the React build, and `/api/*` goes to Django as
+  one Python function on the same origin.
+- The page calls `/api/health` on load to wake it. Measured on production: 1.7 s after 20 min idle
+  against 0.6–0.9 s warm. A plan takes about 5.5 s either way, mostly TomTom and Open-Meteo.
+- $0 with no card on free tiers: Vercel Hobby and Open-Meteo are non-commercial, and TomTom has
+  monthly quotas.
+- The README covers setup, make targets, every rule and the choices where the spec was open, the API
+  and the limitations.
