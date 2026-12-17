@@ -14,6 +14,9 @@ import django
 from django.conf import settings
 django.setup()
 logging.getLogger("django.request").error("request failed")
+# A runtime may add its own root handler; the api logger must not print through it too.
+logging.basicConfig()
+logging.getLogger("api.views").warning("provider trouble")
 print(json.dumps({
     "DEBUG": settings.DEBUG,
     "SECRET_KEY": settings.SECRET_KEY,
@@ -78,6 +81,13 @@ def test_deployed_settings_log_request_errors_to_stderr():
     result = load_settings(VERCEL_ENV="production", DJANGO_SECRET_KEY="s3cret")
 
     assert "request failed" in result.stderr
+
+
+def test_deployed_settings_log_api_trouble_once_to_stderr_with_its_level():
+    result = load_settings(VERCEL_ENV="production", DJANGO_SECRET_KEY="s3cret")
+
+    assert "WARNING api.views: provider trouble" in result.stderr
+    assert result.stderr.count("provider trouble") == 1
 
 
 @pytest.mark.parametrize("vercel_env", ["", "development"])

@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -237,22 +238,30 @@ def test_malformed_json_is_rejected(client):
 
 
 @pytest.mark.parametrize(
-    ("error", "status"),
-    [(NoRouteFound("none"), 422), (ProviderRefused("busy"), 503), (ProviderError("down"), 502)],
+    ("error", "status", "level"),
+    [
+        (NoRouteFound("none"), 422, logging.WARNING),
+        (ProviderRefused("busy"), 503, logging.WARNING),
+        (ProviderError("down"), 502, logging.ERROR),
+    ],
 )
-def test_routing_trouble_is_reported(client, monkeypatch, weather, error, status):
+def test_routing_trouble_is_reported_and_logged(
+    client, monkeypatch, weather, api_log, error, status, level
+):
     monkeypatch.setattr(providers, "tomtom_client", lambda: FakeTomTom(error))
 
     response = plan(client, trip())
 
     assert response.status_code == status
     assert "error" in response.json()
+    assert api_log() == [("api.views", level, f"{type(error).__name__}: {error}")]
 
 
-def test_plan_without_a_tomtom_key_is_unavailable(client, settings, weather):
+def test_plan_without_a_tomtom_key_is_unavailable(client, settings, weather, api_log):
     settings.TOMTOM_API_KEY = ""
 
     assert plan(client, trip()).status_code == 503
+    assert api_log() == [("api.views", logging.ERROR, "NotConfigured: TOMTOM_API_KEY is not set")]
 
 
 def test_plan_rejects_get(client):

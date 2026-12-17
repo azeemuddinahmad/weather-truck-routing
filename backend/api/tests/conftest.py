@@ -2,6 +2,7 @@ import pytest
 from django.core.cache import cache
 
 from api import providers
+from providers.tests.conftest import Recorder
 from trips.tests.fakes import DISTINCT, FakeTomTom, FakeWeather, calm
 
 
@@ -26,3 +27,17 @@ def weather(monkeypatch):
     fake = FakeWeather(calm)
     monkeypatch.setattr(providers, "weather_client", lambda: fake)
     return fake
+
+
+@pytest.fixture
+def tomtom_http(monkeypatch):
+    """tomtom_http keeps the real TomTom client but answers its requests with queued replies."""
+    recorder = Recorder()
+    monkeypatch.setattr(providers, "_http", recorder.client)
+    return recorder
+
+
+@pytest.fixture
+def api_log(caplog):
+    """api_log() lists the (logger, level, message) records the `api` app has logged so far."""
+    return lambda: [record for record in caplog.record_tuples if record[0].startswith("api.")]

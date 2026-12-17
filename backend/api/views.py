@@ -1,5 +1,6 @@
 """HTTP endpoints of the trip-planning API."""
 
+import logging
 from dataclasses import asdict
 
 from rest_framework.decorators import api_view
@@ -13,12 +14,19 @@ from api.serializers import SuggestQuerySerializer, TripPlanSerializer
 from providers.errors import NoRouteFound, ProviderError, ProviderRefused
 from trips.planner import plan_trip
 
+logger = logging.getLogger(__name__)
+
 # Checked in order, so subclasses come before ProviderError.
 _TROUBLE = (
-    (NotConfigured, 503, "Routing and search aren't configured on this server."),
-    (NoRouteFound, 422, "No truck route was found between these places."),
-    (ProviderRefused, 503, "TomTom is busy or its free quota is used up; try again later."),
-    (ProviderError, 502, "TomTom is unavailable; try again later."),
+    (NotConfigured, 503, logging.ERROR, "Routing and search aren't configured on this server."),
+    (NoRouteFound, 422, logging.WARNING, "No truck route was found between these places."),
+    (
+        ProviderRefused,
+        503,
+        logging.WARNING,
+        "TomTom is busy or its free quota is used up; try again later.",
+    ),
+    (ProviderError, 502, logging.ERROR, "TomTom is unavailable; try again later."),
 )
 
 
@@ -59,7 +67,9 @@ def trips_plan(request: Request) -> Response:
 
 
 def _trouble(error: Exception) -> Response:
-    for kind, status, message in _TROUBLE:
+    for kind, status, level, message in _TROUBLE:
         if isinstance(error, kind):
+            # The response hides the cause, so the server log is the only place to find it.
+            logger.log(level, "%s: %s", type(error).__name__, error)
             return Response({"error": message}, status=status)
     raise error
