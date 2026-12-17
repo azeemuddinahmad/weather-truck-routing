@@ -7,7 +7,7 @@ import type { HeatmapState } from './heatmap/useCorridorHeatmap'
 import recordedRules from './test/fixtures/risk-rules.json'
 import { openMeteoBody } from './test/openMeteo'
 import { stubAnimationFrames } from './test/animationFrames'
-import { threeRoutes } from './test/plan'
+import { planOf, routeOf, threeRoutes } from './test/plan'
 
 // The map needs WebGL; this stand-in shows what App hands it and counts its renders.
 const seen = vi.hoisted(() => ({
@@ -254,6 +254,84 @@ describe('App', () => {
     expect(
       card.compareDocumentPosition(slider) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
+  })
+
+  describe('interval change', () => {
+    function planBodies(fetchMock: ReturnType<typeof stubApi>) {
+      return fetchMock.mock.calls
+        .filter(([url]) => url === '/api/trips/plan')
+        .map(([, init]) => JSON.parse(init!.body as string))
+    }
+
+    it('re-plans a shown trip with the usual loading state', async () => {
+      let release = () => {}
+      const held = new Promise<void>((resolve) => (release = resolve))
+      let calls = 0
+      const fetchMock = stubApi(async () => {
+        if (calls++ > 0) await held
+        return Response.json(threeRoutes())
+      })
+      render(<App />)
+      planExample()
+      await screen.findByRole('heading', { name: '3 routes' })
+
+      fireEvent.click(screen.getByRole('radio', { name: '10 mi' }))
+
+      expect(
+        await screen.findByRole('button', { name: 'Planning…' }),
+      ).toBeDisabled()
+      expect(
+        screen.getByText(/Finding truck routes and checking the weather/, {
+          selector: 'p',
+        }),
+      ).toBeInTheDocument()
+      const [first, second] = planBodies(fetchMock)
+      expect(second).toEqual({ ...first, interval_mi: 10 })
+      release()
+      expect(
+        await screen.findByRole('heading', { name: '3 routes' }),
+      ).toBeInTheDocument()
+    })
+
+    it('never lets an older answer replace a newer plan', async () => {
+      let release = () => {}
+      const held = new Promise<void>((resolve) => (release = resolve))
+      const answers = [
+        async () => threeRoutes(),
+        async () => {
+          await held
+          return planOf([routeOf(0, { levels: ['low', 'low'] })])
+        },
+        async () =>
+          planOf([
+            routeOf(0, { levels: ['low', 'low'] }),
+            routeOf(1, { levels: ['low', 'moderate'] }),
+          ]),
+      ]
+      let calls = 0
+      stubApi(async () => Response.json(await answers[calls++]()))
+      render(<App />)
+      planExample()
+      await screen.findByRole('heading', { name: '3 routes' })
+
+      fireEvent.click(screen.getByRole('radio', { name: '10 mi' }))
+      fireEvent.click(screen.getByRole('radio', { name: '50 mi' }))
+      await screen.findByRole('heading', { name: '2 routes' })
+      release()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(screen.getByRole('heading', { name: '2 routes' })).toBeVisible()
+      expect(screen.getByRole('radio', { name: '50 mi' })).toBeChecked()
+    })
+
+    it('sends nothing before a trip is planned', () => {
+      const fetchMock = stubApi(async () => Response.json(threeRoutes()))
+      render(<App />)
+
+      fireEvent.click(screen.getByRole('radio', { name: '10 mi' }))
+
+      expect(planBodies(fetchMock)).toEqual([])
+    })
   })
 
   it('offers skip links to the routes and the forecast slider once planned', async () => {

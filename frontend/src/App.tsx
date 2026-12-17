@@ -64,6 +64,7 @@ function App() {
             serverErrors={
               state.status === 'failed' ? state.error.fieldErrors : undefined
             }
+            replan={state.status === 'ready' || state.status === 'loading'}
           />
         </div>
         <div className="panel sheet__results">
