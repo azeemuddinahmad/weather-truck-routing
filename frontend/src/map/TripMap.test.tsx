@@ -1,3 +1,6 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { useEffect, useImperativeHandle, type ReactNode, type Ref } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,6 +18,9 @@ import { BASEMAP_LABEL_COLOR, BASEMAP_STYLE, LAYER } from './layers'
 import TripMap from './TripMap'
 
 type LonLat = [number, number]
+
+// Vitest stubs CSS imports, so the stylesheet is read from disk.
+const css = readFileSync(join(import.meta.dirname, '../index.css'), 'utf8')
 
 // The real map needs WebGL, so a stand-in records what TripMap gives it.
 const fake = vi.hoisted(() => ({
@@ -102,16 +108,24 @@ vi.mock('react-map-gl/maplibre', () => ({
     children,
     onClick,
     ref,
+    className,
+    anchor,
   }: {
     children: ReactNode
     onClick?: (event: { originalEvent: Event }) => void
     ref?: Ref<unknown>
+    className?: string
+    anchor?: string
   }) {
     useImperativeHandle(ref, () => ({
       setLngLat: (lngLat: LonLat) => fake.moves.push(lngLat),
     }))
     return (
-      <div onClick={(event) => onClick?.({ originalEvent: event.nativeEvent })}>
+      <div
+        className={className}
+        data-anchor={anchor}
+        onClick={(event) => onClick?.({ originalEvent: event.nativeEvent })}
+      >
         {children}
       </div>
     )
@@ -339,6 +353,47 @@ describe('TripMap', () => {
     expect(popup.getByText('Mile 90')).toBeInTheDocument()
     expect(popup.getByText('Thu 5:00 PM UTC')).toBeInTheDocument()
     expect(popup.getByText('Fri 3:00 AM UTC')).toBeInTheDocument()
+  })
+
+  it('hangs a rest stop below the road, clear of a checkpoint about a mile away', () => {
+    const plan = planOf(
+      [
+        routeOf(0, {
+          levels: ['low', 'moderate', 'low'],
+          restStops: [restStopAt(24, 0.5)],
+        }),
+      ],
+      { route_index: 0 },
+    )
+    render(<TripMap plan={plan} selected={0} onSelectRoute={vi.fn()} />)
+
+    const badge = screen.getByRole('button', { name: /^Rest stop/ })
+    const pin = badge.parentElement!
+    expect(pin).toHaveAttribute('data-anchor', 'top')
+    expect(pin).toHaveClass('rest-pin')
+    const stem = pin.querySelector<HTMLElement>('.rest-pin__stem')!
+    expect(stem.compareDocumentPosition(badge)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    // The badge starts below the widest checkpoint dot, a mile (about 3 px) off at the fitted zoom.
+    const paint = fake.layers[LAYER.checkpoints].paint as {
+      'circle-radius': unknown[]
+      'circle-stroke-width': number
+    }
+    const radii = paint['circle-radius'].slice(3).filter((_, i) => i % 2)
+    const reach =
+      Math.max(...(radii as number[])) + paint['circle-stroke-width']
+    expect(parseFloat(stem.style.height)).toBeGreaterThan(reach + 3)
+  })
+
+  it('lets clicks on a rest stop’s stem through to the checkpoints beneath', () => {
+    const rule = (selector: string) => {
+      const start = css.indexOf(`\n${selector} {`)
+      return css.slice(start, css.indexOf('}', start))
+    }
+
+    expect(rule('.rest-pin')).toMatch(/pointer-events:\s*none/)
+    expect(rule('.rest-marker')).toMatch(/pointer-events:\s*auto/)
   })
 
   it('keys the checkpoint colours once a plan is drawn', () => {
