@@ -1,7 +1,7 @@
 import type { Checkpoint, RestStop } from '../api/types'
 import { formatClock, formatRate, formatSpeed } from '../format'
-import { riskLabel } from '../risk/scale'
-import { RiskSwatch, Stat } from '../ui'
+import { riskColor, riskLabel } from '../risk/scale'
+import { Stat } from '../ui'
 import { restStopTitle } from './restStops'
 
 // CheckpointDetails is a checkpoint's popup: when the truck gets there and what it meets.
@@ -11,8 +11,10 @@ export function CheckpointDetails({ checkpoint }: { checkpoint: Checkpoint }) {
     <div className="map-popup">
       <div className="map-popup__head">
         <h3>Mile {Math.round(checkpoint.mile)}</h3>
-        <span className="level-chip">
-          <RiskSwatch level={level} />
+        <span
+          className="level-chip"
+          style={{ backgroundColor: riskColor(level) }}
+        >
           {riskLabel(level)}
         </span>
       </div>

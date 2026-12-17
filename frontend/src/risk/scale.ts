@@ -7,14 +7,15 @@ export interface RiskStyle {
   color: string
 }
 
-// Hue runs green to red, then a dark plum for No Travel so it never reads as just "more red".
+// Weather-radar order on the dark map: green to red, then violet for No Travel so it never reads
+// as just "more red". Moderate and High differ in lightness too, for red-green colour blindness.
 export const RISK_SCALE: Readonly<Record<RiskLevel, RiskStyle>> = {
-  low: { label: 'Low', color: '#2f9e62' },
-  moderate: { label: 'Moderate', color: '#e9c53a' },
-  high: { label: 'High', color: '#f08c2e' },
-  severe: { label: 'Severe', color: '#d3362d' },
-  no_travel: { label: 'No Travel', color: '#5e1a4f' },
-  unknown: { label: 'Unknown', color: '#a0a8b2' },
+  low: { label: 'Low', color: '#34c47c' },
+  moderate: { label: 'Moderate', color: '#ffe26a' },
+  high: { label: 'High', color: '#f2771f' },
+  severe: { label: 'Severe', color: '#ee4152' },
+  no_travel: { label: 'No Travel', color: '#c45cff' },
+  unknown: { label: 'Unknown', color: '#8a96a6' },
 }
 
 // riskLabel is a level's display name.

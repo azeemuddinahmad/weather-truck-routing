@@ -22,9 +22,11 @@ import {
   routeLines,
   routesBounds,
 } from './geojson'
+import { fitPadding } from './fitPadding'
 import { HeatmapLayer } from './HeatmapLayer'
 import {
   BASEMAP_STYLE,
+  brightenLabels,
   checkpointLayer,
   FALLBACK_STYLE,
   LAYER,
@@ -38,7 +40,7 @@ import { RiskLegend } from './RiskLegend'
 import { TruckMarkers } from './TruckMarkers'
 
 const CONTINENTAL_US = { longitude: -98.6, latitude: 39.8, zoom: 3.4 }
-const FIT_OPTIONS = { padding: 48, duration: 900 }
+const FIT_DURATION_MS = 900
 const INTERACTIVE_LAYERS = [LAYER.otherRoutesHit, LAYER.checkpoints]
 const NO_ROUTES: PlannedRoute[] = []
 // The basemap style credits OpenFreeMap and OpenStreetMap itself.
@@ -101,8 +103,12 @@ export default function TripMap({
   const target = popup?.target
 
   useEffect(() => {
-    if (loaded && plan)
-      mapRef.current?.fitBounds(routesBounds(plan.routes), FIT_OPTIONS)
+    const map = mapRef.current
+    if (!loaded || !plan || !map) return
+    map.fitBounds(routesBounds(plan.routes), {
+      padding: fitPadding(map.getContainer().clientWidth),
+      duration: FIT_DURATION_MS,
+    })
   }, [loaded, plan])
 
   function open(next: PopupTarget) {
@@ -110,7 +116,8 @@ export default function TripMap({
       setPopup({ plan, route: selected, target: next, anchor: anchorFor(next) })
   }
 
-  // anchorFor opens a popup in a corner the route doesn't cross, so neighbours stay clickable.
+  // anchorFor opens a popup in a corner the route doesn't cross, so neighbours stay clickable,
+  // toward the middle of the map the panels leave uncovered.
   function anchorFor(next: PopupTarget): PopupAnchor | undefined {
     const map = mapRef.current
     if (!map || !route) return undefined
@@ -120,9 +127,13 @@ export default function TripMap({
     )
     const at = map.project([place.lon, place.lat])
     const { clientWidth, clientHeight } = map.getContainer()
+    const open = fitPadding(clientWidth)
     return popupAnchor(
       [to.x - from.x, to.y - from.y],
-      [clientWidth / 2 - at.x, clientHeight / 2 - at.y],
+      [
+        (open.left + clientWidth - open.right) / 2 - at.x,
+        (open.top + clientHeight - open.bottom) / 2 - at.y,
+      ],
     )
   }
 
@@ -173,7 +184,10 @@ export default function TripMap({
         onMouseEnter={() => setHovering(true)}
         onMouseLeave={() => setHovering(false)}
         onClick={onClick}
-        onLoad={() => setLoaded(true)}
+        onLoad={(event) => {
+          brightenLabels(event.target)
+          setLoaded(true)
+        }}
         onError={onError}
       >
         <NavigationControl position="top-right" showCompass={false} />

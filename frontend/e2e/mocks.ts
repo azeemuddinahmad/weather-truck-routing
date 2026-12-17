@@ -1,4 +1,4 @@
-// Offline stand-ins for the Django API, Open-Meteo, the street map and web fonts.
+// Offline stand-ins for the Django API, Open-Meteo and the street map.
 import type { Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import type { TripPlan } from '../src/api/types'
@@ -51,9 +51,6 @@ export async function mockServices(
       unexpected.push(route.request().url())
       return route.abort()
     },
-  )
-  await page.route('https://fonts.googleapis.com/**', (route) =>
-    route.fulfill({ contentType: 'text/css', body: '' }),
   )
   await page.route('https://tiles.openfreemap.org/**', (route) =>
     // The plain fallback style stands in for the street map, so no tiles are asked for.
