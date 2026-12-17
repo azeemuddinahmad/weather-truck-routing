@@ -93,6 +93,15 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 - [x] 8.4 Polish: subtle transitions (panel entry, route selection, loading states) that honour `prefers-reduced-motion`, with no layout shift and visible focus rings.
 - [x] 8.5 No behaviour change: `make lint`, `make test` and `make e2e` pass, with only style-bound selectors updated. The slider drag still makes 0 requests and 0 long tasks with no React re-render of map data, and the keyboard path and skip links work. Check: a browser check on the PR preview at desktop and 390 px, with screenshots.
 
+## Phase 9 — Interval re-plan, checkpoint visibility, calm-forecast note
+
+**Key objective:** three small UX fixes the user asked for after phase 8, with no other behaviour change.
+
+- [ ] 9.1 Re-plan on interval change: once a trip is shown, picking another checkpoint interval re-plans as if Plan routes were pressed, with the current form values and the usual loading state. If the form is invalid it shows the usual errors and sends nothing. With no trip shown it sends nothing. A newer request supersedes an older one, so a stale response never replaces a newer plan. Check: Vitest for each case, and the e2e flow still passes.
+- [ ] 9.2 Checkpoints stay visible next to rest stops: a checkpoint within about a mile of a rest-stop marker stays visible and clickable at the fitted zoom. The rest stop stays visible and keyboard-reachable, and the truck markers stay on top. Check: a test, and a browser check on the I-80 example's mile-525 checkpoint next to the mile-524 break.
+- [ ] 9.3 Calm-forecast note: when every route's checked miles are all Low (no Unknown miles), the route panel shows a short note that the forecast is calm at every checkpoint ETA, so the routes are ranked by trip time. It is hidden whenever any route has a non-Low or Unknown mile. Check: Vitest for show and hide.
+- [ ] 9.4 PR preview browser check at desktop and 390 px: 9.1–9.3 work, the slider still makes 0 requests and 0 long tasks, and the phase 8 look is unchanged.
+
 ## Verification
 
 - `make test` and `make lint` pass, and CI is green on every phase PR; code-review findings are fixed and re-checked.
@@ -118,7 +127,7 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 - The interval (10/25/50 mi) is chosen by the user. ETAs are TomTom truck driving times plus the phase 2 rest breaks. Departure is limited to now through 7 days ahead.
 - Heatmap hour 0 is the departure hour. The heatmap uses the same rules and load as the checkpoints, on an evenly spaced grid so its colour reflects risk, not how dense the points are.
 - OpenFreeMap/OSM, TomTom and Open-Meteo (CC BY 4.0) attribution is shown on the map.
-- Correctness and clarity over extra features: build nothing beyond this file. Phase 8 changes styling and layout only: no new features, no paid fonts or services.
+- Correctness and clarity over extra features: build nothing beyond this file. Phase 8 changes styling and layout only: no new features, no paid fonts or services. Phase 9 covers only its three items.
 - Each phase runs on its own branch, with a PR, code review and squash-merge, per the repo's CLAUDE.md. With Vercel's Git integration, a pushed branch gets a preview deploy and a merge into `release` deploys production, so confirm with the user before each merge.
 
 ## Results
@@ -143,3 +152,6 @@ Open-Meteo (weather), MapLibre GL via react-map-gl/maplibre with OpenFreeMap til
 - 2026-12-17 · 8.1–8.4 (+8.5 local) · opus: dark dispatch console: night-blue glass panels over OpenFreeMap Dark (labels brightened), self-hosted Archivo variable (no font CDN), radar-order risk palette (green, yellow, orange, red, violet No Travel) with AA contrast throughout (chips 5.0–14.9) and better deuteranopia and protanopia separation; floating trip sheet, bottom forecast dock, `fitPadding` keeps fits and popups clear of the panels. 350 pytest, 311 Vitest, 7 e2e; slider sweep 0 requests, 0 long tasks. Open (low): the phone forecast bar still pushes the form down when a plan arrives; the legend corner isn't in the fit padding.
 - 2026-12-17 · 8.5 · sonnet + main: PR #9 code review found no issues; the preview check passes all 8 items (dark basemap, no font CDN, I-80 plan, heatmap at 0/24/48 h, slider 0 requests and 0 long tasks, keyboard, 390 px, reduced motion by inspection). Open (low, unchanged from before phase 8): the phone forecast bar pushes the form down; popups stay open while the slider moves.
 - 2026-12-17 · 8.1/8.3 fixes · opus: heatmap Low alpha 0.2 → 0.4 so calm corridors read as a green band; zero-mile rows on `--text-2`; `--panel` 88% → 95% opacity so every panel text passes AA over the brightest heatmap (worst `--text-3` 4.58, control borders 3.24). 312 Vitest, 7 e2e; slider still 0 requests and 0 long tasks.
+- 2026-12-17 · 8 post-deploy · sonnet: production after the PR #9 merge passes (dark UI, attribution, only same-origin, OpenFreeMap and Open-Meteo hosts, self-hosted font, I-80 plan, green Low band at 0 h, slider 0 requests, typeahead).
+- 2026-12-17 · all-green report · sonnet: not a bug. The examples' peak was 27 mph wind and 0.24 in/hr rain at the ETAs, so the recommended routes are all Low; the two Moderate checkpoints on other routes render yellow. Demo windows: Seattle→Boise departing 2026-12-18 17:00Z shows High (Snoqualmie snow 1.24 in/hr); SLC→Cheyenne at 18:00Z shows Moderate. No Severe or No Travel in the 7-day forecast. Found: a rest-stop marker hides a checkpoint about 1 mi away (9.2).
+- 2026-12-17 · phase 9 added · main: per the user, re-plan on interval change, checkpoints visible next to rest stops, and a calm-forecast note.
