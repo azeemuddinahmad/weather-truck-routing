@@ -2,13 +2,14 @@
 :root {
   /* Surfaces */
   --night: #0b1017; /* the page, and behind the map */
-  --panel: rgb(16 22 31 / 88%); /* floating glass over the map */
+  /* Floating glass over the map, opaque enough that --text-3 on a hovered card keeps AA over the heatmap. */
+  --panel: rgb(16 22 31 / 95%);
   --panel-solid: #121923; /* popovers, popups and phone panels */
   --surface: rgb(255 255 255 / 4.5%); /* cards inside a panel */
   --surface-hover: rgb(255 255 255 / 8%);
   --field: #0a0f16;
   --line: rgb(160 180 205 / 14%);
-  --line-strong: #5f6f85; /* control borders: 3.6:1 on the panel */
+  --line-strong: #5f6f85; /* control borders: 3:1 or more on the panel, even over the heatmap */
   --line-hover: rgb(160 180 205 / 28%);
 
   /* Ink */
