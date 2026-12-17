@@ -19,6 +19,7 @@ interface TripFormProps {
   onPlan: (trip: TripRequest) => void
   busy: boolean // a plan is under way
   serverErrors?: Readonly<Record<string, string>> // the API's errors for the last trip sent
+  replanOnInterval?: boolean // a trip is shown or on its way
   now?: () => Date
 }
 
@@ -27,6 +28,7 @@ export function TripForm({
   onPlan,
   busy,
   serverErrors = {},
+  replanOnInterval = false,
   now = () => new Date(),
 }: TripFormProps) {
   const [draft, setDraft] = useState<TripDraft>(() => ({
@@ -41,10 +43,8 @@ export function TripForm({
   const [edited, setEdited] = useState<ReadonlySet<TripField>>(new Set())
   const limits = departureLimits(now())
 
-  function update<K extends keyof TripDraft>(key: K, value: TripDraft[K]) {
-    setDraft((current) => ({ ...current, [key]: value }))
-    if (key === 'interval') return
-    const field = key as TripField // every other draft key is a validated field
+  function update<K extends TripField>(field: K, value: TripDraft[K]) {
+    setDraft((current) => ({ ...current, [field]: value }))
     setErrors((current) => {
       const next = { ...current }
       delete next[field]
@@ -67,6 +67,12 @@ export function TripForm({
   function onSubmit(event: FormEvent) {
     event.preventDefault()
     plan(draft)
+  }
+
+  function pickInterval(interval: TripDraft['interval']) {
+    const next = { ...draft, interval }
+    setDraft(next)
+    if (replanOnInterval) plan(next)
   }
 
   function planExample(example: ExampleTrip) {
@@ -168,7 +174,7 @@ export function TripForm({
                 name="interval"
                 value={miles}
                 checked={draft.interval === miles}
-                onChange={() => update('interval', miles)}
+                onChange={() => pickInterval(miles)}
               />
               <span>{miles} mi</span>
             </label>

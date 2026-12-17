@@ -7,7 +7,7 @@ import type { HeatmapState } from './heatmap/useCorridorHeatmap'
 import recordedRules from './test/fixtures/risk-rules.json'
 import { openMeteoBody } from './test/openMeteo'
 import { stubAnimationFrames } from './test/animationFrames'
-import { threeRoutes } from './test/plan'
+import { planOf, routeOf, threeRoutes } from './test/plan'
 
 // The map needs WebGL; this stand-in shows what App hands it and counts its renders.
 const seen = vi.hoisted(() => ({
@@ -56,6 +56,13 @@ function stubApi(plan: Answer) {
   return fetchMock
 }
 
+// planBodies are the trips sent to the planner, oldest first.
+function planBodies(fetchMock: ReturnType<typeof stubApi>) {
+  return fetchMock.mock.calls
+    .filter(([url]) => url === '/api/trips/plan')
+    .map(([, init]) => JSON.parse(init!.body as string))
+}
+
 let runFrame: () => void
 
 function planExample() {
@@ -63,6 +70,10 @@ function planExample() {
   fireEvent.click(
     within(examples).getByRole('button', { name: /Salt Lake City.*Cheyenne/ }),
   )
+}
+
+function pickInterval(miles: number) {
+  fireEvent.click(screen.getByRole('radio', { name: `${miles} mi` }))
 }
 
 beforeEach(() => {
@@ -111,10 +122,8 @@ describe('App', () => {
     expect(await screen.findByTestId('map')).toHaveTextContent(
       '3 routes, route 1 selected',
     )
-    const [, init] = fetchMock.mock.calls.find(
-      ([url]) => url === '/api/trips/plan',
-    )!
-    expect(JSON.parse(init!.body as string)).toMatchObject({
+    const [body] = planBodies(fetchMock)
+    expect(body).toMatchObject({
       origin: { label: 'Salt Lake City, UT' },
       destination: { label: 'Cheyenne, WY' },
       load_lb: 42_000,
@@ -277,5 +286,77 @@ describe('App', () => {
     )
     const [first] = document.querySelectorAll('a, button, input')
     expect(first).toBe(toRoutes)
+  })
+})
+
+describe('App interval change', () => {
+  it('re-plans a shown trip with the usual loading state', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    let calls = 0
+    const fetchMock = stubApi(async () => {
+      if (calls++ > 0) await held
+      return Response.json(threeRoutes())
+    })
+    render(<App />)
+    planExample()
+    await screen.findByRole('heading', { name: '3 routes' })
+
+    pickInterval(10)
+
+    expect(
+      await screen.findByRole('button', { name: 'Planning…' }),
+    ).toBeDisabled()
+    expect(
+      screen.getByText(/^Finding truck routes and checking the weather/, {
+        selector: '[role="status"]',
+      }),
+    ).toBeInTheDocument()
+    const [first, second] = planBodies(fetchMock)
+    expect(second).toEqual({ ...first, interval_mi: 10 })
+    release()
+    expect(
+      await screen.findByRole('heading', { name: '3 routes' }),
+    ).toBeInTheDocument()
+  })
+
+  it('never lets an older answer replace a newer plan', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const answers = [
+      async () => threeRoutes(),
+      async () => {
+        await held
+        return planOf([routeOf(0, { levels: ['low', 'low'] })])
+      },
+      async () =>
+        planOf([
+          routeOf(0, { levels: ['low', 'low'] }),
+          routeOf(1, { levels: ['low', 'moderate'] }),
+        ]),
+    ]
+    let calls = 0
+    stubApi(async () => Response.json(await answers[calls++]()))
+    render(<App />)
+    planExample()
+    await screen.findByRole('heading', { name: '3 routes' })
+
+    pickInterval(10)
+    pickInterval(50)
+    await screen.findByRole('heading', { name: '2 routes' })
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(screen.getByRole('heading', { name: '2 routes' })).toBeVisible()
+    expect(screen.getByRole('radio', { name: '50 mi' })).toBeChecked()
+  })
+
+  it('sends nothing before a trip is planned', () => {
+    const fetchMock = stubApi(async () => Response.json(threeRoutes()))
+    render(<App />)
+
+    pickInterval(10)
+
+    expect(planBodies(fetchMock)).toEqual([])
   })
 })

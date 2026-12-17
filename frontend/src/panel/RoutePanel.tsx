@@ -1,4 +1,4 @@
-import type { TripPlan } from '../api/types'
+import type { PlannedRoute, TripPlan } from '../api/types'
 import { formatClock, formatPounds } from '../format'
 import type { PlanState } from '../trip/useTripPlan'
 import { RouteCard } from './RouteCard'
@@ -106,6 +106,12 @@ function PlannedRoutes({
           the miles that could be checked. Plan again shortly for a full check.
         </p>
       )}
+      {routes.every(allLow) && (
+        <p className="callout callout--notice">
+          Calm forecast: every checkpoint is Low at the truck's ETA
+          {count > 1 ? ', so routes are ranked by trip time.' : '.'}
+        </p>
+      )}
       <ol className="route-list" aria-label="Routes, safest first">
         {recommendation.order.map((index, i) => {
           const route = byIndex.get(index)
@@ -128,4 +134,9 @@ function PlannedRoutes({
       </ol>
     </section>
   )
+}
+
+// allLow is whether every checked mile of a route is Low; Unknown miles count against it.
+function allLow(route: PlannedRoute): boolean {
+  return route.segments.every((segment) => segment.level === 'low')
 }

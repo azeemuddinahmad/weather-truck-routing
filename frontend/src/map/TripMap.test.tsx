@@ -11,7 +11,12 @@ import { fitPadding } from './fitPadding'
 import { checkpointPoints, routeLines, routesBounds } from './geojson'
 import { padCorridor } from './heatmapPadding'
 import { heatmapFeatures, heatmapWeight } from './heatmapStyle'
-import { BASEMAP_LABEL_COLOR, BASEMAP_STYLE, LAYER } from './layers'
+import {
+  BASEMAP_LABEL_COLOR,
+  BASEMAP_STYLE,
+  CHECKPOINT_DOT,
+  LAYER,
+} from './layers'
 import TripMap from './TripMap'
 
 type LonLat = [number, number]
@@ -102,16 +107,24 @@ vi.mock('react-map-gl/maplibre', () => ({
     children,
     onClick,
     ref,
+    className,
+    anchor,
   }: {
     children: ReactNode
     onClick?: (event: { originalEvent: Event }) => void
     ref?: Ref<unknown>
+    className?: string
+    anchor?: string
   }) {
     useImperativeHandle(ref, () => ({
       setLngLat: (lngLat: LonLat) => fake.moves.push(lngLat),
     }))
     return (
-      <div onClick={(event) => onClick?.({ originalEvent: event.nativeEvent })}>
+      <div
+        className={className}
+        data-anchor={anchor}
+        onClick={(event) => onClick?.({ originalEvent: event.nativeEvent })}
+      >
         {children}
       </div>
     )
@@ -339,6 +352,30 @@ describe('TripMap', () => {
     expect(popup.getByText('Mile 90')).toBeInTheDocument()
     expect(popup.getByText('Thu 5:00 PM UTC')).toBeInTheDocument()
     expect(popup.getByText('Fri 3:00 AM UTC')).toBeInTheDocument()
+  })
+
+  it('hangs a rest stop below the road, clear of a checkpoint about a mile away', () => {
+    const plan = planOf(
+      [
+        routeOf(0, {
+          levels: ['low', 'moderate', 'low'],
+          restStops: [restStopAt(24, 0.5)],
+        }),
+      ],
+      { route_index: 0 },
+    )
+    render(<TripMap plan={plan} selected={0} onSelectRoute={vi.fn()} />)
+
+    const badge = screen.getByRole('button', { name: /^Rest stop/ })
+    const pin = badge.parentElement!
+    expect(pin).toHaveAttribute('data-anchor', 'top')
+    const stem = pin.querySelector<HTMLElement>('.rest-pin__stem')!
+    expect(stem.compareDocumentPosition(badge)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    // The badge starts below the widest checkpoint dot, a mile (about 3 px) off at the fitted zoom.
+    const reach = CHECKPOINT_DOT.maxRadius + CHECKPOINT_DOT.stroke
+    expect(parseFloat(stem.style.height)).toBeGreaterThan(reach + 3)
   })
 
   it('keys the checkpoint colours once a plan is drawn', () => {

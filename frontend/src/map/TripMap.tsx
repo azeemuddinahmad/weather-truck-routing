@@ -27,6 +27,7 @@ import { HeatmapLayer } from './HeatmapLayer'
 import {
   BASEMAP_STYLE,
   brightenLabels,
+  CHECKPOINT_DOT,
   checkpointLayer,
   FALLBACK_STYLE,
   LAYER,
@@ -42,6 +43,8 @@ import { TruckMarkers } from './TruckMarkers'
 const CONTINENTAL_US = { longitude: -98.6, latitude: 39.8, zoom: 3.4 }
 const FIT_DURATION_MS = 900
 const INTERACTIVE_LAYERS = [LAYER.otherRoutesHit, LAYER.checkpoints]
+// Hangs rest badges below the road, clear of the trucks above and a checkpoint dot a mile off.
+const REST_PIN_DROP_PX = CHECKPOINT_DOT.maxRadius + CHECKPOINT_DOT.stroke + 4
 const NO_ROUTES: PlannedRoute[] = []
 // The basemap style credits OpenFreeMap and OpenStreetMap itself.
 const ATTRIBUTION = [
@@ -218,13 +221,18 @@ export default function TripMap({
             key={stop.start}
             longitude={stop.lon}
             latitude={stop.lat}
-            anchor="center"
+            anchor="top"
+            className="rest-pin"
             onClick={(event) => {
               // Keep the map's own click from closing the popup this opens.
               event.originalEvent.stopPropagation()
               open({ kind: 'rest', stop })
             }}
           >
+            <span
+              className="rest-pin__stem"
+              style={{ height: REST_PIN_DROP_PX }}
+            />
             <button
               type="button"
               className="rest-marker"

@@ -178,3 +178,56 @@ describe('RoutePanel', () => {
     ).toBeInTheDocument()
   })
 })
+
+describe('RoutePanel calm-forecast note', () => {
+  const CALM = /^Calm forecast: every checkpoint is Low at the truck's ETA/
+
+  it('says routes are ranked by trip time when every checked mile is Low', () => {
+    renderPanel(
+      ready(
+        planOf([
+          routeOf(0, { levels: ['low', 'low', 'low'] }),
+          routeOf(1, { levels: ['low', 'low'] }),
+        ]),
+      ),
+    )
+
+    expect(screen.getByText(CALM)).toHaveTextContent(
+      "Calm forecast: every checkpoint is Low at the truck's ETA, so routes are ranked by trip time.",
+    )
+  })
+
+  it('drops the ranking for a lone route', () => {
+    renderPanel(ready(planOf([routeOf(0, { levels: ['low', 'low'] })])))
+
+    expect(screen.getByText(CALM)).toHaveTextContent(
+      /^Calm forecast: every checkpoint is Low at the truck's ETA\.$/,
+    )
+  })
+
+  it('stays hidden when any route has a mile above Low', () => {
+    renderPanel(
+      ready(
+        planOf([
+          routeOf(0, { levels: ['low', 'low', 'low'] }),
+          routeOf(1, { levels: ['low', 'moderate'] }),
+        ]),
+      ),
+    )
+
+    expect(screen.queryByText(CALM)).not.toBeInTheDocument()
+  })
+
+  it('stays hidden when any route has Unknown miles', () => {
+    renderPanel(
+      ready(
+        planOf([
+          routeOf(0, { levels: ['low', 'low', 'low'] }),
+          routeOf(1, { levels: ['low', 'unknown'] }),
+        ]),
+      ),
+    )
+
+    expect(screen.queryByText(CALM)).not.toBeInTheDocument()
+  })
+})

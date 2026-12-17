@@ -133,6 +133,9 @@ export function routeLayers(selected: number | null): LayerProps[] {
   ]
 }
 
+// CHECKPOINT_DOT is a checkpoint dot's size in px: its radius at zoom 9 and up, and its casing.
+export const CHECKPOINT_DOT = { maxRadius: 8, stroke: 2 } as const
+
 // checkpointLayer draws the selected route's checkpoints, coloured by risk level.
 export function checkpointLayer(selected: number | null): LayerProps {
   return {
@@ -141,9 +144,17 @@ export function checkpointLayer(selected: number | null): LayerProps {
     filter: onRoute(selected),
     paint: {
       'circle-color': RISK_COLOR,
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 4.5, 9, 8],
+      'circle-radius': [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        4,
+        4.5,
+        9,
+        CHECKPOINT_DOT.maxRadius,
+      ],
       'circle-stroke-color': CASING_COLOR,
-      'circle-stroke-width': 2,
+      'circle-stroke-width': CHECKPOINT_DOT.stroke,
     },
   }
 }

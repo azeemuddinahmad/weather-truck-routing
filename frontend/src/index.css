@@ -1121,6 +1121,20 @@ input {
   font-variant-numeric: tabular-nums;
 }
 
+/* Rest stops hang below the road on a stem, so a checkpoint beside one stays in sight. */
+.rest-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none; /* clicks on the stem reach the checkpoint beneath */
+}
+
+.rest-pin__stem {
+  width: 2px;
+  border-radius: 1px;
+  background: var(--text);
+}
+
 .rest-marker {
   display: grid;
   place-items: center;
@@ -1132,6 +1146,7 @@ input {
   background: var(--night);
   box-shadow: 0 2px 6px rgb(0 0 0 / 60%);
   cursor: pointer;
+  pointer-events: auto;
 }
 
 .rest-marker svg {

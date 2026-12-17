@@ -376,10 +376,10 @@ run).
 
 ## Testing and CI
 
-- **Backend:** 330 pytest tests. They cover every threshold edge, load-rule weight edge, schedule rule
+- **Backend:** 350 pytest tests. They cover every threshold edge, load-rule weight edge, schedule rule
   and ranking criterion. The 44 golden cases run here, and TomTom and Open-Meteo are exercised against
   recorded fixtures. Tests never touch the network.
-- **Frontend:** 303 Vitest tests. They cover the same 44 golden cases through the TypeScript
+- **Frontend:** 324 Vitest tests. They cover the same 44 golden cases through the TypeScript
   classifier, the heatmap data layer (including a 429), the GeoJSON mapping, truck interpolation and
   the components.
 - **End to end:** 4 Playwright tests run on the production build at laptop (1440 px) and phone (390 px)
