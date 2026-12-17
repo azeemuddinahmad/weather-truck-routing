@@ -22,9 +22,9 @@ export const HEATMAP_WEIGHTS: Readonly<Record<RiskLevel, number>> = {
   unknown: 0,
 }
 
-// On the dark map calm Low is a faint tint and the rest glow, so the stretches that matter stand out.
+// On the dark map calm Low is a quiet green band and the rest glow, so the stretches that matter stand out.
 const ALPHA: Readonly<Partial<Record<RiskLevel, number>>> = {
-  low: 0.2,
+  low: 0.4,
   moderate: 0.7,
 }
 const RISK_ALPHA = 0.9
