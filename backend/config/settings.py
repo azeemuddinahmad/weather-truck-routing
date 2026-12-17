@@ -62,10 +62,13 @@ CACHES = {
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "handlers": {"stderr": {"class": "logging.StreamHandler"}},
+    "formatters": {"plain": {"format": "%(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"stderr": {"class": "logging.StreamHandler", "formatter": "plain"}},
     "loggers": {
         # Django prints request errors only when DEBUG is on; deployed logs need them too.
         "django.request": {"handlers": ["stderr"], "level": "ERROR", "propagate": False},
+        # Why TomTom failed; not propagated, so a root handler can't print it twice.
+        "api": {"handlers": ["stderr"], "level": "WARNING", "propagate": False},
         "httpx": {"level": "WARNING"},
         "httpcore": {"level": "WARNING"},
     },

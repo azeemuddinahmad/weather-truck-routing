@@ -3,6 +3,7 @@
 TomTom's terms (clause 11.4) allow no shared server cache of its results, so nothing here is cached.
 """
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -21,8 +22,11 @@ KG_PER_LB = 0.45359237
 SUGGEST_TIMEOUT_S = 5
 ROUTE_TIMEOUT_S = 25
 NOW_MARGIN = timedelta(minutes=1)
+DESCRIPTION_MAX_CHARS = 200
 # Route errors that mean the places can't be joined, not that the request was wrong.
 _NO_ROUTE_CODES = {"NO_ROUTE_FOUND", "MAP_MATCHING_FAILURE"}
+# Words that look like part of a request URL: a scheme, TomTom's host, a query string or a path.
+_URL = re.compile(r"\S*(?://|tomtom\.com|\?\S*=)\S*|(?<!\S)/\S*/\S*")
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,7 +93,9 @@ class TomTomClient:
         if response.status_code == 400 and _error_code(payload) in _NO_ROUTE_CODES:
             raise NoRouteFound("TomTom found no truck route between these places")
         if response.status_code != 200:
-            raise ProviderError(f"TomTom answered HTTP {response.status_code}")
+            description = _error_description(payload, self._key)
+            suffix = f": {description}" if description else ""
+            raise ProviderError(f"TomTom answered HTTP {response.status_code}{suffix}")
         return payload
 
 
@@ -156,7 +162,30 @@ def _json(response: httpx.Response) -> Any:
         return None
 
 
+def _dict(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
 def _error_code(payload: Any) -> str | None:
-    if isinstance(payload, dict):
-        return (payload.get("detailedError") or {}).get("code")
-    return None
+    code = _dict(_dict(payload).get("detailedError")).get("code")
+    return code if isinstance(code, str) else None
+
+
+def _error_description(payload: Any, key: str) -> str | None:
+    """_error_description is TomTom's own short reason for an error, safe to log."""
+    body = _dict(payload)
+    detail = _dict(body.get("detailedError"))
+    candidates = (
+        detail.get("message"),
+        body.get("errorText"),  # Search only
+        _dict(body.get("error")).get("description"),  # older services
+        detail.get("code"),
+    )
+    text = next((" ".join(c.split()) for c in candidates if isinstance(c, str) and c.strip()), "")
+    if key:
+        # An error text may echo the request, whose URL carries the key.
+        text = text.replace(key, "<key>")
+    text = _URL.sub("<url>", text)
+    if len(text) > DESCRIPTION_MAX_CHARS:
+        text = text[: DESCRIPTION_MAX_CHARS - 1] + "…"
+    return text or None

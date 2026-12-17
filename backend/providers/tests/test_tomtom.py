@@ -254,3 +254,106 @@ def test_suggest_failures_are_provider_errors(recorder):
 
     with pytest.raises(ProviderRefused):
         TomTomClient(KEY, recorder.client()).suggest("Chi")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        load_fixture("tomtom_forbidden.json"),
+        # Search (Orbis) also sends a top-level errorText.
+        {
+            "errorText": "You are not allowed to access this endpoint",
+            "detailedError": {"code": "Forbidden"},
+            "httpStatusCode": 403,
+        },
+        {"error": {"description": "You are not allowed to access this endpoint"}},
+    ],
+    ids=["routing", "search", "legacy"],
+)
+def test_an_http_error_carries_tomtoms_own_description(recorder, body):
+    recorder.reply(403, body)
+
+    with pytest.raises(ProviderError) as raised:
+        route_with(recorder)
+
+    assert str(raised.value) == (
+        "TomTom answered HTTP 403: You are not allowed to access this endpoint"
+    )
+
+
+def test_an_error_code_that_is_not_text_is_still_a_provider_error(recorder):
+    recorder.reply(400, {"detailedError": {"code": ["NO_ROUTE_FOUND"]}})
+
+    with pytest.raises(ProviderError) as raised:
+        route_with(recorder)
+
+    assert str(raised.value) == "TomTom answered HTTP 400"
+
+
+def test_an_http_error_with_only_a_code_carries_the_code(recorder):
+    recorder.reply(400, {"detailedError": {"code": "BAD_INPUT"}})
+
+    with pytest.raises(ProviderError) as raised:
+        route_with(recorder)
+
+    assert str(raised.value) == "TomTom answered HTTP 400: BAD_INPUT"
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(503, json={}),
+        httpx.Response(503, json=["unexpected"]),
+        httpx.Response(503, json={"detailedError": "unexpected", "errorText": 7}),
+        httpx.Response(503, json={"detailedError": {"message": "   "}}),
+        httpx.Response(503, text="<h1>Service Unavailable</h1>"),
+    ],
+    ids=["empty", "list", "odd-types", "blank", "not-json"],
+)
+def test_an_http_error_without_a_usable_description_gives_only_the_status(recorder, response):
+    recorder.responses.append(response)
+
+    with pytest.raises(ProviderError) as raised:
+        route_with(recorder)
+
+    assert str(raised.value) == "TomTom answered HTTP 503"
+
+
+def test_a_long_description_is_cut_short_on_one_line(recorder):
+    recorder.reply(500, {"detailedError": {"message": "Engine\n  failed " + "x" * 500}})
+
+    with pytest.raises(ProviderError) as raised:
+        route_with(recorder)
+
+    description = str(raised.value).removeprefix("TomTom answered HTTP 500: ")
+    assert description.startswith("Engine failed xxx")
+    assert len(description) == 200
+    assert description.endswith("…")
+
+
+@pytest.mark.parametrize(
+    "echo",
+    [
+        f"Key {KEY} may not call https://api.tomtom.com/routing/1/x/json?key={KEY}",
+        f"Key {KEY} may not call /routing/1/x/json?travelMode=truck&key={KEY}",
+        f"Key {KEY} may not call /routing/1/calculateRoute/39.7,-104.9:38.8,-104.8/json",
+        f"Key {KEY} may not call api.tomtom.com",
+    ],
+    ids=["full-url", "path-and-query", "bare-path", "host"],
+)
+def test_a_description_that_echoes_the_request_never_reveals_the_key_or_url(recorder, echo):
+    recorder.reply(403, {"detailedError": {"code": "Forbidden", "message": echo}})
+
+    with pytest.raises(ProviderError) as raised:
+        route_with(recorder)
+
+    assert str(raised.value) == "TomTom answered HTTP 403: Key <key> may not call <url>"
+
+
+def test_a_description_with_a_question_mark_is_kept(recorder):
+    recorder.reply(400, {"detailedError": {"message": "Is vehicleWeight in kg?"}})
+
+    with pytest.raises(ProviderError) as raised:
+        route_with(recorder)
+
+    assert str(raised.value) == "TomTom answered HTTP 400: Is vehicleWeight in kg?"

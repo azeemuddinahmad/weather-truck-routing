@@ -17,6 +17,8 @@ Stack: Django 6.1 + Django REST Framework (`backend/`), React 19 + Vite + TypeSc
 MapLibre GL through `react-map-gl/maplibre` on OpenFreeMap tiles. It is hosted on Vercel Hobby as one
 project: the built React app on the CDN and Django as a Python function.
 
+**Live app:** https://weather-truck-routing-rho.vercel.app/
+
 ## Quick start
 
 Requires Python 3.13 (`.python-version`), Node 26 (`.nvmrc`), `make` and a free
@@ -404,8 +406,9 @@ run).
 - **Cache and cold starts.**
   - The weather cache lives in each function instance's memory, with no shared store, so a cold start
     begins empty.
-  - The first API call after idle waits for Django to start. The page's health call hides most of
-    that.
+  - The first API call after idle waits for Django to start: about 1.7 s after 20 min idle, against
+    0.6–0.9 s warm. The page's health call hides most of that. A plan takes about 5.5 s either way,
+    spent mostly waiting on TomTom and Open-Meteo.
 - **Open endpoints.** The API has no authentication or rate limiting, so public traffic spends the
   TomTom quota.
 - **US only.** Place suggestions are limited to the US.
