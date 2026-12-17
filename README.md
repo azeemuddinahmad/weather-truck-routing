@@ -19,6 +19,8 @@ project: the built React app on the CDN and Django as a Python function.
 
 **Live app:** https://weather-truck-routing-rho.vercel.app/
 
+New to the project? Read [How it works](docs/how-it-works.md) for a plain-English tour with examples.
+
 ## Quick start
 
 Requires Python 3.13 (`.python-version`), Node 26 (`.nvmrc`), `make` and a free
@@ -432,4 +434,4 @@ run).
 - `frontend/e2e/`: Playwright tests.
 - `shared/`: test data used by both apps (the risk golden cases).
 - `vercel.json`: the two Vercel services and the `/api` rewrite.
-- `docs/walkthrough.md`: outline for the Loom walkthrough.
+- `docs/how-it-works.md`: plain-English walkthrough of the app, with worked examples.
